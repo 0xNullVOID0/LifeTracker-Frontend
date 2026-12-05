@@ -182,7 +182,7 @@ export function HomePage() {
         <div className="toolbar-actions">
           <TodayButton date={requestedDate} onToday={requestDate} />
           <UpdateNowButton onClick={updateNow} pending={activityLoading} cooldownMs={cooldownMs} />
-          <SyncPopout onSynced={() => {void refreshGarminDays()}} />
+          <SyncPopout initialDate={requestedDate} onSynced={() => {void refreshGarminDays()}} />
         </div>
         <RangeToggle value={range} onChange={setRange} />
       </form>

@@ -5,6 +5,7 @@ import {syncGarminRange, type BackfillResult} from './api/garmin.ts'
 import {fromIsoDate, toIsoDate, todayLocal} from './dates.ts'
 
 type SyncPopoutProps = {
+  initialDate: string
   onSynced: () => void
 }
 
@@ -16,13 +17,22 @@ function presetRange(days: number): DateRange {
   }
 }
 
-export function SyncPopout({onSynced}: SyncPopoutProps) {
+export function SyncPopout({initialDate, onSynced}: SyncPopoutProps) {
   const [open, setOpen] = useState(false)
   const [range, setRange] = useState<DateRange>(() => presetRange(14))
+  const [month, setMonth] = useState<Date>(() => fromIsoDate(initialDate))
   const [pending, setPending] = useState(false)
+  const [elapsed, setElapsed] = useState(0)
   const [result, setResult] = useState<BackfillResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!pending) return
+    const start = Date.now()
+    const id = window.setInterval(() => setElapsed(Math.floor((Date.now() - start) / 1000)), 1000)
+    return () => window.clearInterval(id)
+  }, [pending])
 
   useEffect(() => {
     function onPointerDown(event: PointerEvent) {
@@ -47,6 +57,7 @@ export function SyncPopout({onSynced}: SyncPopoutProps) {
   async function runSync() {
     if (!range.from || !range.to || !valid || pending) return
     setPending(true)
+    setElapsed(0)
     setError(null)
     setResult(null)
     try {
@@ -67,7 +78,10 @@ export function SyncPopout({onSynced}: SyncPopoutProps) {
         className="ghost"
         aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => {
+          if (!open) setMonth(fromIsoDate(initialDate))
+          setOpen((current) => !current)
+        }}
       >
         Sync
       </button>
@@ -88,6 +102,8 @@ export function SyncPopout({onSynced}: SyncPopoutProps) {
             navLayout="around"
             selected={range}
             onSelect={setRange}
+            month={month}
+            onMonthChange={setMonth}
             captionLayout="dropdown"
             startMonth={new Date(2020, 0)}
             endMonth={today}
@@ -101,6 +117,17 @@ export function SyncPopout({onSynced}: SyncPopoutProps) {
           <button type="button" className="sync-run" onClick={() => void runSync()} disabled={!valid || pending}>
             {pending ? 'Syncing…' : 'Sync range'}
           </button>
+          {pending ? (
+            <div className="sync-progress">
+              <div className="sync-progress-track">
+                <div className="sync-progress-fill" />
+              </div>
+              <div className="sync-progress-label">
+                <span>Syncing {spanDays} days…</span>
+                <span className="sync-progress-elapsed">{elapsed}s</span>
+              </div>
+            </div>
+          ) : null}
           {result ? (
             <p className="sync-result">
               {result.synced} {result.synced === 1 ? 'day' : 'days'} synced · {result.empty} empty

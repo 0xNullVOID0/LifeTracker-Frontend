@@ -345,6 +345,13 @@ button.ghost {
 
 .sync-popover .rdp-root {
   min-width: 16rem;
+  /* match the app's single-select look instead of react-day-picker's half-filled endpoint cells + solid circles */
+  --rdp-range_start-background: transparent;
+  --rdp-range_end-background: transparent;
+  --rdp-range_start-date-background-color: var(--rdp-accent-background-color);
+  --rdp-range_end-date-background-color: var(--rdp-accent-background-color);
+  --rdp-range_start-color: var(--accent);
+  --rdp-range_end-color: var(--accent);
 }
 
 .sync-presets {
@@ -362,6 +369,44 @@ button.ghost {
   font-size: 0.85rem;
   font-family: var(--mono);
   color: var(--text-h);
+}
+
+.sync-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.sync-progress-track {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.sync-progress-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40%;
+  border-radius: 999px;
+  background: var(--text-h);
+  animation: receipt-progress-slide 1.4s ease-in-out infinite;
+}
+
+.sync-progress-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.sync-progress-elapsed {
+  font-family: var(--mono);
+  opacity: 0.7;
 }
 
 .sync-popover .error {
