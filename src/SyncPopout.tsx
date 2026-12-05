@@ -1,0 +1,115 @@
+import {useEffect, useRef, useState} from 'react'
+import {DayPicker, type DateRange} from 'react-day-picker'
+import {ApiError} from './api/client.ts'
+import {syncGarminRange, type BackfillResult} from './api/garmin.ts'
+import {fromIsoDate, toIsoDate, todayLocal} from './dates.ts'
+
+type SyncPopoutProps = {
+  onSynced: () => void
+}
+
+function presetRange(days: number): DateRange {
+  const to = fromIsoDate(todayLocal())
+  return {
+    from: new Date(to.getFullYear(), to.getMonth(), to.getDate() - (days - 1)),
+    to,
+  }
+}
+
+export function SyncPopout({onSynced}: SyncPopoutProps) {
+  const [open, setOpen] = useState(false)
+  const [range, setRange] = useState<DateRange>(() => presetRange(14))
+  const [pending, setPending] = useState(false)
+  const [result, setResult] = useState<BackfillResult | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    function onPointerDown(event: PointerEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [])
+
+  const today = fromIsoDate(todayLocal())
+  const spanDays =
+    range.from && range.to ? Math.round((range.to.getTime() - range.from.getTime()) / 86_400_000) + 1 : null
+  const valid = spanDays != null && spanDays <= 31
+
+  async function runSync() {
+    if (!range.from || !range.to || !valid || pending) return
+    setPending(true)
+    setError(null)
+    setResult(null)
+    try {
+      const value = await syncGarminRange(toIsoDate(range.from), toIsoDate(range.to))
+      setResult(value)
+      onSynced()
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : 'Sync failed')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <div className="sync-popout datepicker" ref={rootRef}>
+      <button
+        type="button"
+        className="ghost"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        Sync
+      </button>
+      {open ? (
+        <div className="sync-popover" role="dialog" aria-label="Sync Garmin data">
+          <div className="sync-presets">
+            <button type="button" className="ghost" onClick={() => setRange(presetRange(7))}>
+              Last 7 days
+            </button>
+            <button type="button" className="ghost" onClick={() => setRange(presetRange(30))}>
+              Last 30 days
+            </button>
+          </div>
+          <DayPicker
+            mode="range"
+            required
+            animate
+            navLayout="around"
+            selected={range}
+            onSelect={setRange}
+            captionLayout="dropdown"
+            startMonth={new Date(2020, 0)}
+            endMonth={today}
+            disabled={{after: today}}
+            today={today}
+            weekStartsOn={1}
+          />
+          {spanDays != null && spanDays > 31 ? (
+            <p className="awake-notice">Ranges are limited to 31 days.</p>
+          ) : null}
+          <button type="button" className="sync-run" onClick={() => void runSync()} disabled={!valid || pending}>
+            {pending ? 'Syncing…' : 'Sync range'}
+          </button>
+          {result ? (
+            <p className="sync-result">
+              {result.synced} {result.synced === 1 ? 'day' : 'days'} synced · {result.empty} empty
+            </p>
+          ) : null}
+          {result?.error ? <p className="error">Sync stopped at {result.stoppedAt}: {result.error}</p> : null}
+          {error ? <p className="error">{error}</p> : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}

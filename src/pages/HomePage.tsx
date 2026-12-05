@@ -10,6 +10,7 @@ import {DateStepper} from '../DateStepper.tsx'
 import {addDays, fromIsoDate, formatSeconds, isoWeek, startOfMonth, startOfWeek, todayLocal} from '../dates.ts'
 import {RangeToggle} from '../RangeToggle.tsx'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
+import {SyncPopout} from '../SyncPopout.tsx'
 import {liveMinuteMs, liveSlowMs, useLiveRefresh} from '../useLiveRefresh.ts'
 import {
   activeSleep,
@@ -140,6 +141,20 @@ export function HomePage() {
         ? requestedDate >= startOfWeek(todayLocal())
         : requestedDate >= startOfMonth(todayLocal())
 
+  async function refreshGarminDays() {
+    try {
+      const value = await loadCache(cacheKeys.garminDays, async () => (await getGarminDays()) ?? [], {force: true})
+      if (value) {
+        publishGarminDays(value, true)
+        setDays(value)
+        setError(null)
+      }
+    } catch (reason) {
+      if (!hasCache(cacheKeys.garminDays)) setDays([])
+      setError(reason instanceof ApiError ? reason.message : 'Could not load Garmin days')
+    }
+  }
+
   function selectStored(next: Range, nextDate: string) {
     const nextParams = new URLSearchParams(searchParams)
     nextParams.set('range', next)
@@ -167,6 +182,7 @@ export function HomePage() {
         <div className="toolbar-actions">
           <TodayButton date={requestedDate} onToday={requestDate} />
           <UpdateNowButton onClick={updateNow} pending={activityLoading} cooldownMs={cooldownMs} />
+          <SyncPopout onSynced={() => {void refreshGarminDays()}} />
         </div>
         <RangeToggle value={range} onChange={setRange} />
       </form>

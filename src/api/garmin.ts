@@ -24,3 +24,17 @@ export function getAwakeWindow(date?: string): Promise<AwakeWindow | null> {
 export function getGarminDays(): Promise<GarminDay[] | null> {
   return apiFetch<GarminDay[]>('/api/garmin/all')
 }
+
+export type BackfillResult = {
+  synced: number
+  empty: number
+  stoppedAt: string | null
+  error: string | null
+}
+
+export function syncGarminRange(start: string, end: string): Promise<BackfillResult | null> {
+  return apiFetch<BackfillResult>(
+    `/api/garmin/sync/range?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`,
+    {method: 'POST'},
+  )
+}

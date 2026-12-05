@@ -323,6 +323,52 @@ button.ghost {
   align-items: end;
 }
 
+.sync-popout .ghost {
+  min-width: 3.5rem;
+  text-align: center;
+}
+
+.sync-popover {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgb(20 17 26 / 0.16);
+}
+
+.sync-popover .rdp-root {
+  min-width: 16rem;
+}
+
+.sync-presets {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.sync-run {
+  align-self: flex-start;
+}
+
+.sync-result {
+  margin: 0;
+  font-size: 0.85rem;
+  font-family: var(--mono);
+  color: var(--text-h);
+}
+
+.sync-popover .error {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
 .range-toggle button {
   background: transparent;
   color: var(--text-h);
