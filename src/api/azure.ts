@@ -1,4 +1,4 @@
-import {ApiError, getToken} from './client.ts'
+import {ApiError, errorMessage, getToken} from './client.ts'
 
 const TOKEN_KEY = 'lifetracker.azure.token'
 
@@ -53,7 +53,7 @@ export async function azureFetch<T>(path: string, init: RequestInit = {}): Promi
   }
 
   if (!response.ok) {
-    throw new ApiError(response.status, `Azure request failed (${response.status})`, body)
+    throw new ApiError(response.status, errorMessage(response.status, body), body)
   }
 
   return body as T

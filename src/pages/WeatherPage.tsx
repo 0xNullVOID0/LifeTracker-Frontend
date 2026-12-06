@@ -3,6 +3,7 @@ import {fetchBuienradarSeries, syncBuienradar} from '../api/buienradar.ts'
 import {getAzureToken} from '../api/azure.ts'
 import {ApiError} from '../api/client.ts'
 import {AzureLoginForm} from '../AzureLoginForm.tsx'
+import {DataGapNote} from '../DataGapNote.tsx'
 import {DataSourceToggle} from '../DataSourceToggle.tsx'
 import {RangeToggle} from '../RangeToggle.tsx'
 import {useRange} from '../useRange.ts'
@@ -13,11 +14,13 @@ import {useAuth} from '../auth/AuthProvider.tsx'
 import {BuienradarCharts} from '../charts.tsx'
 import {cacheKeys, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
-import {addDays} from '../dates.ts'
+import {addDays, localDayStart} from '../dates.ts'
+import {analyzeCoverage, coveragePercent, timestampsOf} from '../gaps.ts'
 import type {BuienradarMeasurement} from '../types/buienradar.ts'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
 import {liveMinuteMs, useLiveRefresh} from '../useLiveRefresh.ts'
 import {useRequestedDate} from '../useRequestedDate.ts'
+import {useNow} from '../useNow.ts'
 import {GarminNav} from './NavBar.tsx'
 
 export function WeatherPage() {
@@ -35,6 +38,7 @@ export function WeatherPage() {
     () => readCache<BuienradarMeasurement[]>(cacheKeys.buienradar)?.value ?? null,
   )
   const [error, setError] = useState<string | null>(null)
+  const now = useNow()
   const [syncing, setSyncing] = useState(false)
 
   const { pending, cooldownMs, updateNow } = useLiveRefresh(
@@ -68,6 +72,9 @@ export function WeatherPage() {
   const dayRows = rows ? view === 'week' ? buienradarRange(rows, dateRange) 
   : buienradarDay(rows, requestedDate) : emptyBuienradar
   const latest = dayRows.length > 0 ? newest(dayRows) : null
+  const windowStart = localDayStart(rangeStart)
+  const windowEnd = Math.min(localDayStart(rangeEnd, 1), Math.floor(now / 60000) * 60000)
+  const coverage = analyzeCoverage(timestampsOf(dayRows), windowStart, windowEnd)
 
   async function onSync() {
     setSyncing(true)
@@ -126,6 +133,8 @@ export function WeatherPage() {
 
       {error ? <p className="error">{error}</p> : null}
 
+      <DataGapNote label="Weather" coverage={coverage} />
+
       {!pending && dayRows.length === 0 ? (
         <p className="empty">No Weather rows for {view === 'week' ? `${rangeStart} – ${rangeEnd}` : requestedDate}.</p>
       ) : null}
@@ -169,6 +178,10 @@ export function WeatherPage() {
             <p>
               <span>Samples</span>
               <strong>{dayRows.length}</strong>
+            </p>
+            <p>
+              <span>Coverage</span>
+              <strong>{coveragePercent(coverage)}%</strong>
             </p>
           </section>
           <BuienradarCharts measurements={dayRows} multiDay={view === 'week'} />

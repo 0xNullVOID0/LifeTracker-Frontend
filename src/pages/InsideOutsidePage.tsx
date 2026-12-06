@@ -4,6 +4,7 @@ import {fetchRoomClimateDay, fetchRoomClimateRange} from '../api/climate.ts'
 import {ApiError} from '../api/client.ts'
 import {getAzureToken} from '../api/azure.ts'
 import {AzureLoginForm} from '../AzureLoginForm.tsx'
+import {DataGapNote} from '../DataGapNote.tsx'
 import {DataSourceToggle} from '../DataSourceToggle.tsx'
 import {RangeToggle} from '../RangeToggle.tsx'
 import {useRange} from '../useRange.ts'
@@ -14,6 +15,7 @@ import {IndoorOutdoorCharts} from '../charts.tsx'
 import {cacheKeys, dropCache, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
 import {addDays, localDayStart} from '../dates.ts'
+import {analyzeCoverage, coveragePercent, timestampsOf} from '../gaps.ts'
 import type {BuienradarMeasurement} from '../types/buienradar.ts'
 import type {RoomClimateMeasurement} from '../types/climate.ts'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
@@ -21,6 +23,7 @@ import {buienradarDay, buienradarRange, climateDay} from '../seriesCache.ts'
 import {useDateState} from '../useDateState.ts'
 import {liveMinuteMs, useLiveRefresh} from '../useLiveRefresh.ts'
 import {useRequestedDate} from '../useRequestedDate.ts'
+import {useNow} from '../useNow.ts'
 import {GarminNav} from './NavBar.tsx'
 
 export function InsideOutsidePage() {
@@ -45,6 +48,7 @@ export function InsideOutsidePage() {
   )
   const [indoorError, setIndoorError] = useState<string | null>(null)
   const [outdoorError, setOutdoorError] = useState<string | null>(null)
+  const now = useNow()
   const { pending, cooldownMs, updateNow } = useLiveRefresh(
     `${source}:${azureToken ?? ''}:${requestedDate}:${view}`,
     async ({ mode, isCurrent }) => {
@@ -104,6 +108,11 @@ export function InsideOutsidePage() {
   const indoorDay = view === 'week' ? indoor : climateDay(indoor, requestedDate)
   const outdoorDay = view === 'week' ? buienradarRange(outdoor, dateRange) : buienradarDay(outdoor, requestedDate)
 
+  const windowStart = localDayStart(rangeStart)
+  const windowEnd = Math.min(localDayStart(rangeEnd, 1), Math.floor(now / 60000) * 60000)
+  const indoorCoverage = analyzeCoverage(timestampsOf(indoorDay), windowStart, windowEnd)
+  const outdoorCoverage = analyzeCoverage(timestampsOf(outdoorDay), windowStart, windowEnd)
+
   const latestIndoor = indoorDay.length > 0 ? newestIndoor(indoorDay) : null
   const latestOutdoor = outdoorDay.length > 0 ? newestOutdoor(outdoorDay) : null
 
@@ -146,6 +155,9 @@ export function InsideOutsidePage() {
       {indoorError ? <p className="error">Indoor: {indoorError}</p> : null}
       {outdoorError ? <p className="error">Outdoor: {outdoorError}</p> : null}
 
+      <DataGapNote label="Indoor" coverage={indoorCoverage} />
+      <DataGapNote label="Outdoor" coverage={outdoorCoverage} />
+
       {!pending && indoorDay.length === 0 && outdoorDay.length === 0 ? (
         <p className="empty">No indoor or outdoor rows for {view === 'week' ? `${rangeStart} – ${rangeEnd}` : requestedDate}.</p>
       ) : null}
@@ -167,6 +179,14 @@ export function InsideOutsidePage() {
           <p>
             <span>Outdoor humidity</span>
             <strong>{latestOutdoor ? `${latestOutdoor.humidity.toFixed(1)}%` : '—'}</strong>
+          </p>
+          <p>
+            <span>Indoor coverage</span>
+            <strong>{coveragePercent(indoorCoverage)}%</strong>
+          </p>
+          <p>
+            <span>Outdoor coverage</span>
+            <strong>{coveragePercent(outdoorCoverage)}%</strong>
           </p>
         </section>
       ) : null}

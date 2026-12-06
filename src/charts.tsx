@@ -780,12 +780,18 @@ function buildCompareData(indoor: RoomClimateMeasurement[], outdoor: BuienradarM
   const outdoorTemp = seriesSamples(outdoorPoints, 'temperature')
   const outdoorHumid = seriesSamples(outdoorPoints, 'humidity')
 
+  // Interpolating between the two sources is what aligns the minute indoor trace  with the ~10 minute outdoor one
+  // but only within normal sample spacing, a real outage (or the calibration mask) must break the line instead of being
+  // bridged by a straight segment
+  const indoorGap = inferredGapLimit(indoorPoints)
+  const outdoorGap = inferredGapLimit(outdoorPoints)
+
   return times.map((t) => ({
     t,
-    indoorTemp: valueOnSeries(indoorTemp, t),
-    indoorHumid: valueOnSeries(indoorHumid, t),
-    outdoorTemp: valueOnSeries(outdoorTemp, t),
-    outdoorHumid: valueOnSeries(outdoorHumid, t),
+    indoorTemp: valueOnSeries(indoorTemp, t, indoorGap),
+    indoorHumid: valueOnSeries(indoorHumid, t, indoorGap),
+    outdoorTemp: valueOnSeries(outdoorTemp, t, outdoorGap),
+    outdoorHumid: valueOnSeries(outdoorHumid, t, outdoorGap),
   }))
 }
 
@@ -799,7 +805,7 @@ function seriesSamples(
   })
 }
 
-function valueOnSeries(samples: { t: number; v: number }[], t: number): number | null {
+function valueOnSeries(samples: { t: number; v: number }[], t: number, maxGap = Number.POSITIVE_INFINITY): number | null {
   if (samples.length === 0 || t < samples[0].t || t > samples[samples.length - 1].t) return null
   let lo = 0
   let hi = samples.length - 1
@@ -809,10 +815,14 @@ function valueOnSeries(samples: { t: number; v: number }[], t: number): number |
     else hi = mid
   }
   const right = samples[lo]
-  if (right.t === t || lo === 0) return right.v
+  if (right.t === t) return right.v
+  if (lo === 0) return null
   const left = samples[lo - 1]
   const span = right.t - left.t
   if (span <= 0) return left.v
+  // Only interpolate across the series' normal cadence; a wider bracketing gap
+  // is a real hole and should stay null so the chart line breaks.
+  if (span > maxGap) return null
   const fraction = (t - left.t) / span
   return left.v + (right.v - left.v) * fraction
 }
@@ -926,7 +936,7 @@ function CompareSeries({
               stroke={colors.line}
               dot={false}
               strokeWidth={1.5}
-              connectNulls
+              connectNulls={false}
               isAnimationActive={false}
             />
             <Line
@@ -936,7 +946,7 @@ function CompareSeries({
               stroke={colors.avgLine}
               dot={false}
               strokeWidth={1.75}
-              connectNulls
+              connectNulls={false}
               isAnimationActive={false}
             />
           </LineChart>

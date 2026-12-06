@@ -3,6 +3,7 @@ import {fetchRoomClimateDay, fetchRoomClimateRange} from '../api/climate.ts'
 import {getAzureToken} from '../api/azure.ts'
 import {ApiError} from '../api/client.ts'
 import {AzureLoginForm} from '../AzureLoginForm.tsx'
+import {DataGapNote} from '../DataGapNote.tsx'
 import {DataSourceToggle} from '../DataSourceToggle.tsx'
 import {RangeToggle} from '../RangeToggle.tsx'
 import {useRange} from '../useRange.ts'
@@ -13,10 +14,12 @@ import {RoomClimateCharts} from '../charts.tsx'
 import {cacheKeys, dropCache, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
 import {addDays, localDayStart, todayLocal} from '../dates.ts'
+import {analyzeCoverage, coveragePercent, timestampsOf} from '../gaps.ts'
 import type {RoomClimateMeasurement} from '../types/climate.ts'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
 import {liveMinuteMs, useLiveRefresh} from '../useLiveRefresh.ts'
 import {useRequestedDate} from '../useRequestedDate.ts'
+import {useNow} from '../useNow.ts'
 import {GarminNav} from './NavBar.tsx'
 
 export function ClimatePage() {
@@ -38,6 +41,7 @@ export function ClimatePage() {
     return cached?.value ?? null
   })
   const [error, setError] = useState<string | null>(null)
+  const now = useNow()
   const warm = (!needsAzure || Boolean(azureToken)) && hasCache(cacheKey)
 
   const { pending, cooldownMs, updateNow } = useLiveRefresh(
@@ -73,6 +77,9 @@ export function ClimatePage() {
   )
 
   const dayRows = rows ?? emptyClimate
+  const windowStart = localDayStart(rangeStart)
+  const windowEnd = Math.min(localDayStart(rangeEnd, 1), Math.floor(now / 60000) * 60000)
+  const coverage = analyzeCoverage(timestampsOf(dayRows), windowStart, windowEnd)
 
   return (
     <main className="page wide">
@@ -113,6 +120,8 @@ export function ClimatePage() {
 
           {error ? <p className="error">{error}</p> : null}
 
+          <DataGapNote label="Room climate" coverage={coverage} />
+
           {!pending && dayRows.length === 0 ? (
             <p className="empty">No room climate rows for {view === 'week' ? `${rangeStart} – ${rangeEnd}` : requestedDate}.</p>
           ) : null}
@@ -128,6 +137,10 @@ export function ClimatePage() {
                 <p>
                   <span>Samples</span>
                   <strong>{dayRows.length}</strong>
+                </p>
+                <p>
+                  <span>Coverage</span>
+                  <strong>{coveragePercent(coverage)}%</strong>
                 </p>
                 <p>
                   <span>Latest CO₂</span>
