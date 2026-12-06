@@ -43,6 +43,14 @@ export function addMonths(iso: string, months: number): string {
   return toIsoDate(next)
 }
 
+// Local midnight of an ISO date (optionally shifted by days), as a UTC instant
+// Used to build start/end range queries whose boundaries are calendar days in the app time zone, not UTC days
+export function localDayStart(iso: string, add = 0): number {
+  const date = fromIsoDate(iso)
+  date.setDate(date.getDate() + add)
+  return date.getTime()
+}
+
 export function isoWeek(iso: string): number {
   const date = fromIsoDate(iso)
   const target = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))

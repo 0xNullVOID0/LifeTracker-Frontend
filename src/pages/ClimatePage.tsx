@@ -1,15 +1,18 @@
 import {useState} from 'react'
-import {fetchRoomClimateDay} from '../api/climate.ts'
+import {fetchRoomClimateDay, fetchRoomClimateRange} from '../api/climate.ts'
 import {getAzureToken} from '../api/azure.ts'
 import {ApiError} from '../api/client.ts'
 import {AzureLoginForm} from '../AzureLoginForm.tsx'
 import {DataSourceToggle} from '../DataSourceToggle.tsx'
+import {RangeToggle} from '../RangeToggle.tsx'
+import {useRange} from '../useRange.ts'
+import {weekDates} from '../sleepMath.ts'
 import {useDataSource} from '../dataSource.ts'
 import {useAuth} from '../auth/AuthProvider.tsx'
 import {RoomClimateCharts} from '../charts.tsx'
 import {cacheKeys, dropCache, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
-import {addDays, todayLocal} from '../dates.ts'
+import {addDays, localDayStart, todayLocal} from '../dates.ts'
 import type {RoomClimateMeasurement} from '../types/climate.ts'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
 import {liveMinuteMs, useLiveRefresh} from '../useLiveRefresh.ts'
@@ -21,20 +24,31 @@ export function ClimatePage() {
   const source = useDataSource()
   const needsAzure = source === 'prod'
   const { date, requestedDate, onSubmit, requestDate } = useRequestedDate()
+  const [rangeParam, setRange] = useRange('day')
+  const view = rangeParam === 'week' ? 'week' : 'day'
+  const dateRange = view === 'week' ? weekDates(requestedDate) : [requestedDate]
+  const rangeStart = dateRange[0]
+  const rangeEnd = dateRange[dateRange.length - 1]
+  const cacheKey = view === 'week'
+    ? cacheKeys.roomClimateRange(rangeStart, rangeEnd)
+    : cacheKeys.roomClimate(requestedDate)
   const [azureToken, setAzureToken] = useState(getAzureToken)
   const [rows, setRows] = useState<RoomClimateMeasurement[] | null>(() => {
     const cached = readCache<RoomClimateMeasurement[]>(cacheKeys.roomClimate(requestedDate))
     return cached?.value ?? null
   })
   const [error, setError] = useState<string | null>(null)
-  const warm = (!needsAzure || Boolean(azureToken)) && hasCache(cacheKeys.roomClimate(requestedDate))
+  const warm = (!needsAzure || Boolean(azureToken)) && hasCache(cacheKey)
 
   const { pending, cooldownMs, updateNow } = useLiveRefresh(
-    `${source}:${azureToken ?? ''}:${requestedDate}`,
+    `${source}:${azureToken ?? ''}:${requestedDate}:${view}`,
     async ({ mode, isCurrent }) => {
       if (needsAzure && !azureToken) return
+      const load = () => view === 'week'
+        ? fetchRoomClimateRange(new Date(localDayStart(rangeStart)).toISOString(), new Date(localDayStart(rangeEnd, 1) - 1).toISOString(), source)
+        : fetchRoomClimateDay(requestedDate, source)
       try {
-        const result = await loadCache(cacheKeys.roomClimate(requestedDate), () => fetchRoomClimateDay(requestedDate, source), {
+        const result = await loadCache(cacheKey, load, {
           force: mode === 'manual',
           maxAge: mode === 'poll' ? 0 : liveMinuteMs,
         })
@@ -44,13 +58,13 @@ export function ClimatePage() {
       } catch (caught) {
         if (!isCurrent()) return
         if (needsAzure && caught instanceof ApiError && caught.status === 401) {
-          dropCache(cacheKeys.roomClimate(requestedDate))
+          dropCache(cacheKey)
           setRows(null)
           setAzureToken(null)
           setError('Azure session expired. Sign in again.')
           return
         }
-        if (mode === 'initial' && !hasCache(cacheKeys.roomClimate(requestedDate))) setRows(null)
+        if (mode === 'initial' && !hasCache(cacheKey)) setRows(null)
         setError(caught instanceof ApiError ? caught.message : 'Could not load room climate')
       }
     },
@@ -85,9 +99,10 @@ export function ClimatePage() {
         {/* TODO: add day/week/month range charts + stepping like SleepPage/HeartRatePage*/}
             <label>
               Date
-              <DateStepper value={date} onChange={requestDate} step={(iso, direction) => addDays(iso, direction)} disabled={pending} />
+              <DateStepper value={date} onChange={requestDate} step={(iso, direction) => addDays(iso, direction * (view === 'week' ? 7 : 1))} disabled={pending} />
             </label>
             <div className="toolbar-actions">
+              <RangeToggle value={view} onChange={setRange} ranges={['day', 'week']} />
               <TodayButton date={requestedDate} onToday={requestDate} disabled={pending} />
               <button type="submit" disabled={pending}>
                 {pending ? 'Loading…' : 'Load'}
@@ -99,12 +114,12 @@ export function ClimatePage() {
           {error ? <p className="error">{error}</p> : null}
 
           {!pending && dayRows.length === 0 ? (
-            <p className="empty">No room climate rows for {requestedDate}.</p>
+            <p className="empty">No room climate rows for {view === 'week' ? `${rangeStart} – ${rangeEnd}` : requestedDate}.</p>
           ) : null}
 
           {dayRows.length > 0 ? (
             <>
-              {requestedDate === todayLocal() && Math.round(newest(dayRows).cO2) >= 800 ? (
+              {view === 'day' && requestedDate === todayLocal() && Math.round(newest(dayRows).cO2) >= 800 ? (
                 <p className={Math.round(newest(dayRows).cO2) >= 1200 ? 'warning warning-strong' : 'warning'}>
                   CO₂ is {Math.round(newest(dayRows).cO2)} ppm. Open a window or door.
                 </p>
@@ -127,7 +142,7 @@ export function ClimatePage() {
                   <strong>{newest(dayRows).humidity.toFixed(1)}%</strong>
                 </p>
               </section>
-              <RoomClimateCharts measurements={dayRows} />
+              <RoomClimateCharts measurements={dayRows} multiDay={view === 'week'} />
             </>
           ) : null}
         </>

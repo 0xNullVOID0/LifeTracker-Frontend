@@ -11,6 +11,15 @@ export function getRoomClimateByDay(date: string, source: DataSource = getDataSo
   return sourceFetch<RoomClimateMeasurement[]>(source, `/api/room-climate/day${dateQuery(date)}`)
 }
 
+// Range query reuses the backend's existing ?start=&end= support
+// both are UTC instants (local day boundaries serialized with toISOString() )
+export function getRoomClimateRange(startIso: string, endIso: string, source: DataSource = getDataSource()): Promise<RoomClimateMeasurement[] | null> {
+  return sourceFetch<RoomClimateMeasurement[]>(
+    source,
+    `/api/room-climate?start=${encodeURIComponent(startIso)}&end=${encodeURIComponent(endIso)}`,
+  )
+}
+
 export async function fetchRoomClimate(source: DataSource = getDataSource()): Promise<RoomClimateMeasurement[]> {
   try {
     return (await getRoomClimate(source)) ?? []
@@ -23,6 +32,15 @@ export async function fetchRoomClimate(source: DataSource = getDataSource()): Pr
 export async function fetchRoomClimateDay(date: string, source: DataSource = getDataSource()): Promise<RoomClimateMeasurement[]> {
   try {
     return (await getRoomClimateByDay(date, source)) ?? []
+  } catch (caught) {
+    if (caught instanceof ApiError && (caught.status === 404 || caught.status === 405)) return []
+    throw caught
+  }
+}
+
+export async function fetchRoomClimateRange(startIso: string, endIso: string, source: DataSource = getDataSource()): Promise<RoomClimateMeasurement[]> {
+  try {
+    return (await getRoomClimateRange(startIso, endIso, source)) ?? []
   } catch (caught) {
     if (caught instanceof ApiError && (caught.status === 404 || caught.status === 405)) return []
     throw caught

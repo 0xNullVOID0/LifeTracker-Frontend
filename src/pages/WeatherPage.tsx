@@ -4,6 +4,10 @@ import {getAzureToken} from '../api/azure.ts'
 import {ApiError} from '../api/client.ts'
 import {AzureLoginForm} from '../AzureLoginForm.tsx'
 import {DataSourceToggle} from '../DataSourceToggle.tsx'
+import {RangeToggle} from '../RangeToggle.tsx'
+import {useRange} from '../useRange.ts'
+import {weekDates} from '../sleepMath.ts'
+import {buienradarDay, buienradarRange} from '../seriesCache.ts'
 import {useDataSource} from '../dataSource.ts'
 import {useAuth} from '../auth/AuthProvider.tsx'
 import {BuienradarCharts} from '../charts.tsx'
@@ -12,7 +16,6 @@ import {DateStepper} from '../DateStepper.tsx'
 import {addDays} from '../dates.ts'
 import type {BuienradarMeasurement} from '../types/buienradar.ts'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
-import {buienradarDay} from '../seriesCache.ts'
 import {liveMinuteMs, useLiveRefresh} from '../useLiveRefresh.ts'
 import {useRequestedDate} from '../useRequestedDate.ts'
 import {GarminNav} from './NavBar.tsx'
@@ -22,6 +25,11 @@ export function WeatherPage() {
   const source = useDataSource()
   const needsAzure = source === 'prod'
   const { date, requestedDate, onSubmit, requestDate } = useRequestedDate()
+  const [rangeParam, setRange] = useRange('day')
+  const view = rangeParam === 'week' ? 'week' : 'day'
+  const dateRange = view === 'week' ? weekDates(requestedDate) : [requestedDate]
+  const rangeStart = dateRange[0]
+  const rangeEnd = dateRange[dateRange.length - 1]
   const [azureToken, setAzureToken] = useState(getAzureToken)
   const [rows, setRows] = useState<BuienradarMeasurement[] | null>(
     () => readCache<BuienradarMeasurement[]>(cacheKeys.buienradar)?.value ?? null,
@@ -57,8 +65,8 @@ export function WeatherPage() {
     { scope: refreshScopes.sensors, warm: hasCache(cacheKeys.buienradar) && (!needsAzure || Boolean(azureToken)) },
   )
 
-  const dayRows = rows ? buienradarDay(rows, requestedDate) : emptyBuienradar
-
+  const dayRows = rows ? view === 'week' ? buienradarRange(rows, dateRange) 
+  : buienradarDay(rows, requestedDate) : emptyBuienradar
   const latest = dayRows.length > 0 ? newest(dayRows) : null
 
   async function onSync() {
@@ -101,9 +109,10 @@ export function WeatherPage() {
          {/* TODO: add day/week/month range charts + stepping like SleepPage/HeartRatePage */}
         <label>
           Date
-          <DateStepper value={date} onChange={requestDate} step={(iso, direction) => addDays(iso, direction)} disabled={pending} />
+          <DateStepper value={date} onChange={requestDate} step={(iso, direction) => addDays(iso, direction * (view === 'week' ? 7 : 1))} disabled={pending} />
         </label>
         <div className="toolbar-actions">
+          <RangeToggle value={view} onChange={setRange} ranges={['day', 'week']} />
           <TodayButton date={requestedDate} onToday={requestDate} disabled={pending || syncing} />
           <button type="submit" disabled={pending || syncing}>
             {pending ? 'Loading…' : 'Load'}
@@ -118,7 +127,7 @@ export function WeatherPage() {
       {error ? <p className="error">{error}</p> : null}
 
       {!pending && dayRows.length === 0 ? (
-        <p className="empty">No Weather rows for {requestedDate}.</p>
+        <p className="empty">No Weather rows for {view === 'week' ? `${rangeStart} – ${rangeEnd}` : requestedDate}.</p>
       ) : null}
 
       {latest ? (
@@ -162,7 +171,7 @@ export function WeatherPage() {
               <strong>{dayRows.length}</strong>
             </p>
           </section>
-          <BuienradarCharts measurements={dayRows} />
+          <BuienradarCharts measurements={dayRows} multiDay={view === 'week'} />
         </>
       ) : null}
       </>

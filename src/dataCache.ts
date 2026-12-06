@@ -20,6 +20,7 @@ const cooldownListeners = new Set<() => void>()
 
 export const cacheKeys = {
   roomClimate: (date: string) => `room-climate:${date}`,
+  roomClimateRange: (start: string, end: string) => `room-climate:range:${start}:${end}`,
   buienradar: 'buienradar',
   garminDays: 'garmin-days',
   activity: (date: string) => `activity:${date}`,

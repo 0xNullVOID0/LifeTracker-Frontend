@@ -146,6 +146,60 @@ function formatDayStamp(value: number): string {
   return new Date(value).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'numeric' })
 }
 
+// Local midnight ticks for a multi day x-axis, stepping by calendar day (not a fixed 24h) keeps the ticks on midnight across DST changes
+function localDayTicks(points: { t: number }[]): number[] {
+  if (points.length === 0) return []
+  const ticks: number[] = []
+  const cursor = new Date(points[0].t)
+  cursor.setHours(0, 0, 0, 0)
+  const last = points[points.length - 1].t
+  while (cursor.getTime() <= last) {
+    ticks.push(cursor.getTime())
+    cursor.setDate(cursor.getDate() + 1)
+  }
+  return ticks
+}
+
+function formatPointStamp(value: number, multiDay: boolean): string {
+  if (!multiDay) return formatTickTime(value)
+  return `${formatDayStamp(value)} ${formatTickTime(value)}`
+}
+
+// Average consecutive points into fixed time buckets 
+// Non numeric fields keep a null when the bucket has no value, so line gaps still break 
+// Used to thin the minute resolution sensor series down for a week view
+function bucketByInterval<T extends { t: number }>(points: T[], bucketMs: number): T[] {
+  if (points.length === 0) return points
+  const out: T[] = []
+  let bucket: T[] = []
+  let bucketStart = points[0].t
+
+  const flush = () => {
+    if (bucket.length === 0) return
+    const keys = Object.keys(bucket[0]) as (keyof T)[]
+    const row = { t: bucketStart } as Record<string, number | null>
+    for (const key of keys) {
+      if (key === 't') continue
+      const numbers = bucket
+        .map((point) => point[key] as unknown)
+        .filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
+      row[key as string] = numbers.length > 0 ? numbers.reduce((sum, value) => sum + value, 0) / numbers.length : null
+    }
+    out.push(row as T)
+    bucket = []
+  }
+
+  for (const point of points) {
+    if (point.t - bucketStart >= bucketMs) {
+      flush()
+      bucketStart = point.t
+    }
+    bucket.push(point)
+  }
+  flush()
+  return out
+}
+
 export function HeartRateChart({
   samples,
   sleepWindows = [],
@@ -195,7 +249,7 @@ export function HeartRateChart({
   const overlapping = sleepWindows.filter((band) => tMin != null && tMax != null && band.end > tMin && band.start < tMax)
   const bands = overlapping.length > 0 ? overlapping : sleepRangesFromSamples(data)
 
-  // In multi-day ranges the raw per-minute trace fades to a background band so the average stays readable; day boundaries replace the time ticks.
+  // In multi-day ranges day boundaries replace the time ticks; the line colors stay the same as the day view.
   const dayTicks: number[] = []
   if (multiDay && tMin != null && tMax != null) {
     const day = 24 * 60 * 60 * 1000
@@ -272,7 +326,7 @@ export function HeartRateChart({
                 )
               }}
             />
-            <Line type="linear" dataKey="bpm" stroke={colors.line} strokeOpacity={multiDay ? 0.45 : 1} dot={false} strokeWidth={1.25} connectNulls={false} isAnimationActive={false} />
+            <Line type="linear" dataKey="bpm" stroke={colors.line} dot={false} strokeWidth={1.25} connectNulls={false} isAnimationActive={false} />
             <Line type="linear" dataKey="avg" stroke={colors.avgLine} dot={false} strokeWidth={2} connectNulls={false} isAnimationActive={false} />
           </LineChart>
         </ResponsiveContainer>
@@ -536,30 +590,31 @@ function maskEsp32Calibration(points: ClimatePoint[]): ClimatePoint[] {
   })
 }
 
-export function RoomClimateCharts({ measurements }: { measurements: RoomClimateMeasurement[] }) {
+export function RoomClimateCharts({ measurements, multiDay = false }: { measurements: RoomClimateMeasurement[]; multiDay?: boolean }) {
   const colors = useChartColors()
-  const data = memoOne(measurements, (): ClimatePoint[] =>
-    breakLineGaps(
-      maskEsp32Calibration(
-        measurements
-          .map((row) => ({
-            t: new Date(row.timestamp).getTime(),
-            temperature: row.temperature,
-            humidity: row.humidity,
-            co2: row.cO2,
-          }))
-          .filter((row) => Number.isFinite(row.t))
-          .sort((a, b) => a.t - b.t),
-      ),
-      (t) => ({ t, temperature: null, humidity: null, co2: null }),
-    ),
-  )
+  const data = memoOne(measurements, (): ClimatePoint[] => {
+    const empty = (t: number): ClimatePoint => ({ t, temperature: null, humidity: null, co2: null })
+    const points: ClimatePoint[] = measurements
+      .map((row) => ({
+        t: new Date(row.timestamp).getTime(),
+        temperature: row.temperature,
+        humidity: row.humidity,
+        co2: row.cO2,
+      }))
+      .filter((row) => Number.isFinite(row.t))
+      .sort((a, b) => a.t - b.t)
+      
+    // Week view thins minute buckets to 15 minutes and skips the minute scale
+    // calibration masking (which assumes per sample resolution).
+    if (multiDay) return breakLineGaps(bucketByInterval(points, 15 * 60 * 1000), empty)
+    return breakLineGaps(maskEsp32Calibration(points), empty)
+  })
 
   if (data.length === 0) return null
 
   return (
     <>
-      <ClimateSeries title="CO₂" data={data} dataKey="co2" unit=" ppm" stroke={colors.avgLine} colors={colors} scale="co2" />
+      <ClimateSeries title="CO₂" data={data} dataKey="co2" unit=" ppm" stroke={colors.avgLine} colors={colors} scale="co2" multiDay={multiDay} />
       <ClimateSeries
         title="Temperature"
         data={data}
@@ -568,6 +623,7 @@ export function RoomClimateCharts({ measurements }: { measurements: RoomClimateM
         stroke={colors.line}
         colors={colors}
         scale="decimal"
+        multiDay={multiDay}
       />
       <ClimateSeries
         title="Humidity"
@@ -577,6 +633,7 @@ export function RoomClimateCharts({ measurements }: { measurements: RoomClimateM
         stroke={colors.deep}
         colors={colors}
         scale="decimal"
+        multiDay={multiDay}
       />
     </>
   )
@@ -624,6 +681,7 @@ function ClimateSeries({
   stroke,
   colors,
   scale,
+  multiDay = false,
 }: {
   title: string
   data: NumericPoint[]
@@ -632,6 +690,7 @@ function ClimateSeries({
   stroke: string
   colors: ReturnType<typeof useChartColors>
   scale: 'co2' | 'decimal'
+  multiDay?: boolean
 }) {
   const values = data.map((row) => row[dataKey]).filter((value): value is number => value != null)
   if (values.length === 0) return null
@@ -639,6 +698,7 @@ function ClimateSeries({
   const step = niceStep(span, scale)
   const [yMin, yMax] = snapDomain(Math.min(...values), Math.max(...values), step, scale === 'co2' ? 0 : -Infinity)
   const ticks = axisTicks(yMin, yMax, step)
+  const dayTicks = multiDay ? localDayTicks(data) : undefined
 
   return (
     <section className="card chart-card">
@@ -651,7 +711,8 @@ function ClimateSeries({
               dataKey="t"
               type="number"
               domain={['dataMin', 'dataMax']}
-              tickFormatter={(value) => formatTimeInZone(Number(value))}
+              tickFormatter={(value) => (multiDay ? formatDayStamp(Number(value)) : formatTimeInZone(Number(value)))}
+              ticks={dayTicks}
               stroke={colors.text}
               tick={{ fill: colors.text, fontSize: 12 }}
             />
@@ -665,7 +726,7 @@ function ClimateSeries({
               width={scale === 'co2' ? 40 : 44}
             />
             <Tooltip
-              labelFormatter={(value) => formatTimeInZone(Number(value))}
+              labelFormatter={(value) => formatPointStamp(Number(value), multiDay)}
               formatter={(value) => [`${formatClimateTick(Number(value ?? 0), scale)}${unit}`, title]}
             />
             <Line
@@ -885,10 +946,13 @@ type WeatherPoint = {
 function TempHumidityChart({
   data,
   colors,
+  multiDay = false,
 }: {
   data: WeatherPoint[]
   colors: ReturnType<typeof useChartColors>
+  multiDay?: boolean
 }) {
+  const dayTicks = multiDay ? localDayTicks(data) : undefined
   return (
     <section className="card chart-card">
       <h2>Temperature + humidity</h2>
@@ -904,7 +968,8 @@ function TempHumidityChart({
               dataKey="t"
               type="number"
               domain={['dataMin', 'dataMax']}
-              tickFormatter={(value) => formatTimeInZone(Number(value))}
+              tickFormatter={(value) => (multiDay ? formatDayStamp(Number(value)) : formatTimeInZone(Number(value)))}
+              ticks={dayTicks}
               stroke={colors.text}
               tick={{ fill: colors.text, fontSize: 12 }}
             />
@@ -924,7 +989,7 @@ function TempHumidityChart({
               tickFormatter={(value) => `${Math.round(Number(value))}%`}
             />
             <Tooltip
-              labelFormatter={(value) => formatTimeInZone(Number(value))}
+              labelFormatter={(value) => formatPointStamp(Number(value), multiDay)}
               formatter={(value, name) => [
                 name === 'temperature' ? `${Number(value ?? 0).toFixed(1)}°C` : `${Number(value ?? 0).toFixed(1)}%`,
                 name === 'temperature' ? 'Temp' : 'Humidity',
@@ -960,12 +1025,15 @@ function TempHumidityChart({
 function RainBars({
   data,
   colors,
+  multiDay = false,
 }: {
   data: WeatherPoint[]
   colors: ReturnType<typeof useChartColors>
+  multiDay?: boolean
 }) {
   const values = data.map((row) => row.precipitation).filter((value): value is number => value != null)
   const max = values.length > 0 ? Math.max(...values, 0.5) : 0.5
+  const dayTicks = multiDay ? localDayTicks(data) : undefined
 
   return (
     <section className="card chart-card">
@@ -978,7 +1046,8 @@ function RainBars({
               dataKey="t"
               type="number"
               domain={['dataMin', 'dataMax']}
-              tickFormatter={(value) => formatTimeInZone(Number(value))}
+              tickFormatter={(value) => (multiDay ? formatDayStamp(Number(value)) : formatTimeInZone(Number(value)))}
+              ticks={dayTicks}
               stroke={colors.text}
               tick={{ fill: colors.text, fontSize: 12 }}
             />
@@ -990,7 +1059,7 @@ function RainBars({
               tickFormatter={(value) => Number(value).toFixed(1)}
             />
             <Tooltip
-              labelFormatter={(value) => formatTimeInZone(Number(value))}
+              labelFormatter={(value) => formatPointStamp(Number(value), multiDay)}
               formatter={(value) => [`${Number(value ?? 0).toFixed(1)} mm`, 'Rain']}
             />
             <Bar dataKey="precipitation" fill={colors.avgLine} maxBarSize={18} />
@@ -1001,7 +1070,7 @@ function RainBars({
   )
 }
 
-export function BuienradarCharts({ measurements }: { measurements: BuienradarMeasurement[] }) {
+export function BuienradarCharts({ measurements, multiDay = false }: { measurements: BuienradarMeasurement[]; multiDay?: boolean }) {
   const colors = useChartColors()
   const data = memoOne(measurements, (): WeatherPoint[] =>
     breakLineGaps(
@@ -1033,8 +1102,8 @@ export function BuienradarCharts({ measurements }: { measurements: BuienradarMea
 
   return (
     <>
-      <TempHumidityChart data={data} colors={colors} />
-      <RainBars data={data} colors={colors} />
+      <TempHumidityChart data={data} colors={colors} multiDay={multiDay} />
+      <RainBars data={data} colors={colors} multiDay={multiDay} />
       <ClimateSeries
         title="Wind"
         data={data}
@@ -1043,6 +1112,7 @@ export function BuienradarCharts({ measurements }: { measurements: BuienradarMea
         stroke={colors.avgLine}
         colors={colors}
         scale="decimal"
+        multiDay={multiDay}
       />
       <ClimateSeries
         title="Sun power"
@@ -1052,6 +1122,7 @@ export function BuienradarCharts({ measurements }: { measurements: BuienradarMea
         stroke={colors.awake}
         colors={colors}
         scale="co2"
+        multiDay={multiDay}
       />
     </>
   )
