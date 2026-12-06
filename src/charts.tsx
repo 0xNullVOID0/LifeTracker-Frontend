@@ -820,12 +820,19 @@ function valueOnSeries(samples: { t: number; v: number }[], t: number): number |
 export function IndoorOutdoorCharts({
   indoor,
   outdoor,
+  multiDay = false,
 }: {
   indoor: RoomClimateMeasurement[]
   outdoor: BuienradarMeasurement[]
+  multiDay?: boolean
 }) {
   const colors = useChartColors()
-  const data = memoTwo(indoor, outdoor, (): ComparePoint[] => buildCompareData(indoor, outdoor))
+  const data = memoTwo(indoor, outdoor, (): ComparePoint[] => {
+    const built = buildCompareData(indoor, outdoor)
+    
+    // Week view thins the minute-resolution union to 15 minutes so the interpolated indoor/outdoor lines stay readable
+    return multiDay ? bucketByInterval(built, 15 * 60 * 1000) : built
+  })
 
   if (data.length === 0) return null
 
@@ -838,6 +845,7 @@ export function IndoorOutdoorCharts({
         outdoorKey="outdoorTemp"
         unit="°C"
         colors={colors}
+        multiDay={multiDay}
       />
       <CompareSeries
         title="Humidity"
@@ -846,6 +854,7 @@ export function IndoorOutdoorCharts({
         outdoorKey="outdoorHumid"
         unit="%"
         colors={colors}
+        multiDay={multiDay}
       />
     </>
   )
@@ -858,6 +867,7 @@ function CompareSeries({
   outdoorKey,
   unit,
   colors,
+  multiDay = false,
 }: {
   title: string
   data: ComparePoint[]
@@ -865,6 +875,7 @@ function CompareSeries({
   outdoorKey: 'outdoorTemp' | 'outdoorHumid'
   unit: string
   colors: ReturnType<typeof useChartColors>
+  multiDay?: boolean
 }) {
   const values = data.flatMap((row) => [row[indoorKey], row[outdoorKey]]).filter((value): value is number => value != null)
   if (values.length === 0) return null
@@ -872,6 +883,7 @@ function CompareSeries({
   const step = niceStep(span, 'decimal')
   const [yMin, yMax] = snapDomain(Math.min(...values), Math.max(...values), step, -Infinity)
   const ticks = axisTicks(yMin, yMax, step)
+  const dayTicks = multiDay ? localDayTicks(data) : undefined
 
   return (
     <section className="card chart-card">
@@ -888,7 +900,8 @@ function CompareSeries({
               dataKey="t"
               type="number"
               domain={['dataMin', 'dataMax']}
-              tickFormatter={(value) => formatTimeInZone(Number(value))}
+              tickFormatter={(value) => (multiDay ? formatDayStamp(Number(value)) : formatTimeInZone(Number(value)))}
+              ticks={dayTicks}
               stroke={colors.text}
               tick={{ fill: colors.text, fontSize: 12 }}
             />
@@ -903,7 +916,7 @@ function CompareSeries({
             />
             <Tooltip
               filterNull
-              labelFormatter={(value) => formatTimeInZone(Number(value))}
+              labelFormatter={(value) => formatPointStamp(Number(value), multiDay)}
               formatter={(value, name) => [`${formatClimateTick(Number(value ?? 0), 'decimal')}${unit}`, String(name)]}
             />
             <Line

@@ -1,20 +1,23 @@
 import {useState} from 'react'
 import {fetchBuienradarSeries} from '../api/buienradar.ts'
-import {fetchRoomClimateDay} from '../api/climate.ts'
+import {fetchRoomClimateDay, fetchRoomClimateRange} from '../api/climate.ts'
 import {ApiError} from '../api/client.ts'
 import {getAzureToken} from '../api/azure.ts'
 import {AzureLoginForm} from '../AzureLoginForm.tsx'
 import {DataSourceToggle} from '../DataSourceToggle.tsx'
+import {RangeToggle} from '../RangeToggle.tsx'
+import {useRange} from '../useRange.ts'
+import {weekDates} from '../sleepMath.ts'
 import {useDataSource} from '../dataSource.ts'
 import {useAuth} from '../auth/AuthProvider.tsx'
 import {IndoorOutdoorCharts} from '../charts.tsx'
-import {cacheKeys, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
+import {cacheKeys, dropCache, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
-import {addDays} from '../dates.ts'
+import {addDays, localDayStart} from '../dates.ts'
 import type {BuienradarMeasurement} from '../types/buienradar.ts'
 import type {RoomClimateMeasurement} from '../types/climate.ts'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
-import {buienradarDay, climateDay} from '../seriesCache.ts'
+import {buienradarDay, buienradarRange, climateDay} from '../seriesCache.ts'
 import {useDateState} from '../useDateState.ts'
 import {liveMinuteMs, useLiveRefresh} from '../useLiveRefresh.ts'
 import {useRequestedDate} from '../useRequestedDate.ts'
@@ -25,6 +28,12 @@ export function InsideOutsidePage() {
   const source = useDataSource()
   const needsAzure = source === 'prod'
   const { date, requestedDate, onSubmit, requestDate } = useRequestedDate()
+  const [rangeParam, setRange] = useRange('day')
+  const view = rangeParam === 'week' ? 'week' : 'day'
+  const dateRange = view === 'week' ? weekDates(requestedDate) : [requestedDate]
+  const rangeStart = dateRange[0]
+  const rangeEnd = dateRange[dateRange.length - 1]
+  const indoorKey = view === 'week' ? cacheKeys.roomClimateRange(rangeStart, rangeEnd) : cacheKeys.roomClimate(requestedDate)
   const [azureToken, setAzureToken] = useState(getAzureToken)
   const [outdoor, setOutdoor] = useState<BuienradarMeasurement[]>(
     () => readCache<BuienradarMeasurement[]>(cacheKeys.buienradar)?.value ?? [],
@@ -37,11 +46,14 @@ export function InsideOutsidePage() {
   const [indoorError, setIndoorError] = useState<string | null>(null)
   const [outdoorError, setOutdoorError] = useState<string | null>(null)
   const { pending, cooldownMs, updateNow } = useLiveRefresh(
-    `${source}:${azureToken ?? ''}:${requestedDate}`,
+    `${source}:${azureToken ?? ''}:${requestedDate}:${view}`,
     async ({ mode, isCurrent }) => {
       if (needsAzure && !azureToken) return
+      const loadIndoor = () => view === 'week'
+        ? fetchRoomClimateRange(new Date(localDayStart(rangeStart)).toISOString(), new Date(localDayStart(rangeEnd, 1) - 1).toISOString(), source)
+        : fetchRoomClimateDay(requestedDate, source)
       const [indoorOutcome, outdoorOutcome] = await Promise.allSettled([
-        loadCache(cacheKeys.roomClimate(requestedDate), () => fetchRoomClimateDay(requestedDate, source), {
+        loadCache(indoorKey, loadIndoor, {
           force: mode === 'manual',
           maxAge: mode === 'poll' ? 0 : liveMinuteMs,
         }),
@@ -53,6 +65,7 @@ export function InsideOutsidePage() {
       if (!isCurrent()) return
 
       if (needsAzure && indoorOutcome.status === 'rejected' && indoorOutcome.reason instanceof ApiError && indoorOutcome.reason.status === 401) {
+        dropCache(indoorKey)
         setIndoor([])
         setAzureToken(null)
       }
@@ -64,7 +77,7 @@ export function InsideOutsidePage() {
       if (indoorOutcome.status === 'fulfilled') {
         setIndoor(indoorOutcome.value)
         setIndoorError(null)
-      } else if (mode === 'poll' || hasCache(cacheKeys.roomClimate(requestedDate))) {
+      } else if (mode === 'poll' || hasCache(indoorKey)) {
         setIndoorError(indoorOutcome.reason instanceof ApiError ? indoorOutcome.reason.message : 'Could not load local room climate')
       } else {
         setIndoor([])
@@ -84,12 +97,12 @@ export function InsideOutsidePage() {
     needsAzure && !azureToken ? null : liveMinuteMs,
     {
       scope: refreshScopes.sensors,
-      warm: (!needsAzure || Boolean(azureToken)) && (hasCache(cacheKeys.roomClimate(requestedDate)) || hasCache(cacheKeys.buienradar)),
+      warm: (!needsAzure || Boolean(azureToken)) && (hasCache(indoorKey) || hasCache(cacheKeys.buienradar)),
     },
   )
 
-  const indoorDay = climateDay(indoor, requestedDate)
-  const outdoorDay = buienradarDay(outdoor, requestedDate)
+  const indoorDay = view === 'week' ? indoor : climateDay(indoor, requestedDate)
+  const outdoorDay = view === 'week' ? buienradarRange(outdoor, dateRange) : buienradarDay(outdoor, requestedDate)
 
   const latestIndoor = indoorDay.length > 0 ? newestIndoor(indoorDay) : null
   const latestOutdoor = outdoorDay.length > 0 ? newestOutdoor(outdoorDay) : null
@@ -118,9 +131,10 @@ export function InsideOutsidePage() {
       <form className="toolbar" onSubmit={onSubmit}>
         <label>
           Date
-          <DateStepper value={date} onChange={requestDate} step={(iso, direction) => addDays(iso, direction)} disabled={pending} />
+          <DateStepper value={date} onChange={requestDate} step={(iso, direction) => addDays(iso, direction * (view === 'week' ? 7 : 1))} disabled={pending} />
         </label>
         <div className="toolbar-actions">
+          <RangeToggle value={view} onChange={setRange} ranges={['day', 'week']} />
           <TodayButton date={requestedDate} onToday={requestDate} disabled={pending} />
           <button type="submit" disabled={pending}>
             {pending ? 'Loading…' : 'Load'}
@@ -133,7 +147,7 @@ export function InsideOutsidePage() {
       {outdoorError ? <p className="error">Outdoor: {outdoorError}</p> : null}
 
       {!pending && indoorDay.length === 0 && outdoorDay.length === 0 ? (
-        <p className="empty">No indoor or outdoor rows for {requestedDate}.</p>
+        <p className="empty">No indoor or outdoor rows for {view === 'week' ? `${rangeStart} – ${rangeEnd}` : requestedDate}.</p>
       ) : null}
 
       {latestIndoor || latestOutdoor ? (
@@ -157,7 +171,7 @@ export function InsideOutsidePage() {
         </section>
       ) : null}
 
-      <IndoorOutdoorCharts indoor={indoorDay} outdoor={outdoorDay} />
+      <IndoorOutdoorCharts indoor={indoorDay} outdoor={outdoorDay} multiDay={view === 'week'} />
       </>
       )}
     </main>
