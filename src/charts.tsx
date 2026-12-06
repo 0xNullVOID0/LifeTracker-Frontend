@@ -12,7 +12,7 @@ import {
   YAxis,
 } from 'recharts'
 import {memoOne, memoTwo} from './dataCache.ts'
-import {formatTimeInZone, parseClimateTimestamp, toIsoDate} from './dates.ts'
+import {formatTimeInZone, toIsoDate} from './dates.ts'
 import type {BuienradarMeasurement} from './types/buienradar.ts'
 import type {RoomClimateMeasurement} from './types/climate.ts'
 import type {DailySleep, GarminDay, HeartRateSample} from './types/garmin.ts'
@@ -543,7 +543,7 @@ export function RoomClimateCharts({ measurements }: { measurements: RoomClimateM
       maskEsp32Calibration(
         measurements
           .map((row) => ({
-            t: parseClimateTimestamp(row.timestamp).getTime(),
+            t: new Date(row.timestamp).getTime(),
             temperature: row.temperature,
             humidity: row.humidity,
             co2: row.cO2,
@@ -696,7 +696,7 @@ function buildCompareData(indoor: RoomClimateMeasurement[], outdoor: BuienradarM
   const indoorPoints = maskEsp32Calibration(
     indoor
       .map((row) => ({
-        t: parseClimateTimestamp(row.timestamp).getTime(),
+        t: new Date(row.timestamp).getTime(),
         temperature: row.temperature,
         humidity: row.humidity,
         co2: row.cO2,
