@@ -3,6 +3,7 @@ import {useNavigate, useSearchParams} from 'react-router-dom'
 import {getGarminDays} from '../api/garmin.ts'
 import {ApiError} from '../api/client.ts'
 import {useAuth} from '../auth/AuthProvider.tsx'
+import {ErrorNote} from '../ErrorNote.tsx'
 import {HeartRateChart, HeartRateTrendChart, SleepWeekChart, type SleepWindow} from '../charts.tsx'
 import {cacheKeys, cachedSlice, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {publishGarminDays} from '../garminCache.ts'
@@ -189,7 +190,7 @@ export function HomePage() {
         <RangeToggle value={range} onChange={setRange} />
       </form>
 
-      {error ? <p className="error">{error}</p> : null}
+      <ErrorNote message={error} />
 
       <StoredWeeks
         days={days}

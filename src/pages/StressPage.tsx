@@ -2,6 +2,7 @@
 import {getDailyStress, getGarminDays} from '../api/garmin.ts'
 import {ApiError} from '../api/client.ts'
 import {useAuth} from '../auth/AuthProvider.tsx'
+import {ErrorNote} from '../ErrorNote.tsx'
 import type {DailyStress, GarminDay} from '../types/garmin.ts'
 import {StressTrendChart} from '../charts.tsx'
 import {cacheKeys, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
@@ -121,7 +122,7 @@ export function StressPage() {
         </div>
       </form>
 
-      {error ? <p className="error">{error}</p> : null}
+      <ErrorNote message={error} />
 
       {empty && !error ? (
         <p className="empty">No stress row for {requestedDate} (204). Try another date, or run Demo compose so seed data exists.</p>

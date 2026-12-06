@@ -4,6 +4,7 @@ import {getAzureToken} from '../api/azure.ts'
 import {ApiError} from '../api/client.ts'
 import {AzureLoginForm} from '../AzureLoginForm.tsx'
 import {DataGapNote} from '../DataGapNote.tsx'
+import {ErrorNote} from '../ErrorNote.tsx'
 import {DataSourceToggle} from '../DataSourceToggle.tsx'
 import {RangeToggle} from '../RangeToggle.tsx'
 import {useRange} from '../useRange.ts'
@@ -131,7 +132,7 @@ export function WeatherPage() {
         </div>
       </form>
 
-      {error ? <p className="error">{error}</p> : null}
+      <ErrorNote message={error} />
 
       <DataGapNote label="Weather" coverage={coverage} />
 

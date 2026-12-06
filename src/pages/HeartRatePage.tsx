@@ -2,6 +2,7 @@ import {useState} from 'react'
 import {getDailyHeartRate, getDailySleep, getGarminDays} from '../api/garmin.ts'
 import {ApiError} from '../api/client.ts'
 import {useAuth} from '../auth/AuthProvider.tsx'
+import {ErrorNote} from '../ErrorNote.tsx'
 import type {DailyHeartRate, DailySleep, GarminDay} from '../types/garmin.ts'
 import {HeartRateChart, HeartRateTrendChart, type SleepWindow} from '../charts.tsx'
 import {cacheKeys, cachedSlice, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
@@ -171,7 +172,7 @@ export function HeartRatePage() {
         <RangeToggle value={range} onChange={setRange} />
       </form>
 
-      {error ? <p className="error">{error}</p> : null}
+      <ErrorNote message={error} />
 
       {range === 'day' ? (
         <>

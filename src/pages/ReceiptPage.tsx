@@ -2,6 +2,7 @@ import {type ChangeEvent, useEffect, useRef, useState} from 'react'
 import {scanReceiptNutrition} from '../api/receipts.ts'
 import {ApiError} from '../api/client.ts'
 import {useAuth} from '../auth/AuthProvider.tsx'
+import {ErrorNote} from '../ErrorNote.tsx'
 import {prepareReceiptImage} from '../receiptImage.ts'
 import type {EnrichedReceiptItem, EnrichedReceiptResponse, FoodNutrients, ReceiptNutrient} from '../types/receipt.ts'
 import {GarminNav} from './NavBar.tsx'
@@ -407,7 +408,7 @@ export function ReceiptPage() {
           </div>
         ) : null}
         {notice ? <p className="receipt-notice" role="status">{notice}</p> : null}
-        {error ? <p className="error">{error}</p> : null}
+        <ErrorNote message={error} />
       </div>
 
       {result ? (

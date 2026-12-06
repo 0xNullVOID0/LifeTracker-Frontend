@@ -2,6 +2,7 @@ import {useState} from 'react'
 import {getAwakeWindow, getDailySleep, getGarminDays} from '../api/garmin.ts'
 import {ApiError} from '../api/client.ts'
 import {useAuth} from '../auth/AuthProvider.tsx'
+import {ErrorNote} from '../ErrorNote.tsx'
 import type {AwakeWindow, DailySleep, GarminDay} from '../types/garmin.ts'
 import {SleepStagesChart, SleepWeekChart} from '../charts.tsx'
 import {cacheKeys, cachedSlice, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
@@ -151,8 +152,8 @@ export function SleepPage() {
         <RangeToggle value={range} onChange={setRange} />
       </form>
 
-      {error ? <p className="error">{error}</p> : null}
-      {awakeError ? <p className="error">{awakeError}</p> : null}
+      <ErrorNote message={error && error === awakeError ? error : error ? `Sleep: ${error}` : null} />
+      <ErrorNote message={awakeError && awakeError !== error ? `Awake window: ${awakeError}` : null} />
 
       {range !== 'day' ? (
         <SleepWeekChart

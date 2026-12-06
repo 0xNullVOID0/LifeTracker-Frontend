@@ -5,6 +5,7 @@ import {ApiError} from '../api/client.ts'
 import {getAzureToken} from '../api/azure.ts'
 import {AzureLoginForm} from '../AzureLoginForm.tsx'
 import {DataGapNote} from '../DataGapNote.tsx'
+import {ErrorNote} from '../ErrorNote.tsx'
 import {DataSourceToggle} from '../DataSourceToggle.tsx'
 import {RangeToggle} from '../RangeToggle.tsx'
 import {useRange} from '../useRange.ts'
@@ -152,8 +153,8 @@ export function InsideOutsidePage() {
         </div>
       </form>
 
-      {indoorError ? <p className="error">Indoor: {indoorError}</p> : null}
-      {outdoorError ? <p className="error">Outdoor: {outdoorError}</p> : null}
+      <ErrorNote message={indoorError ? `Indoor: ${indoorError}` : null} />
+      <ErrorNote message={outdoorError ? `Outdoor: ${outdoorError}` : null} />
 
       <DataGapNote label="Indoor" coverage={indoorCoverage} />
       <DataGapNote label="Outdoor" coverage={outdoorCoverage} />

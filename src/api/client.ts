@@ -35,7 +35,7 @@ export function apiUrl(path: string): string {
   return `${base}${path}`
 }
 
-function errorMessage(status: number, body: unknown): string {
+export function errorMessage(status: number, body: unknown): string {
   if (body && typeof body === 'object') {
     const record = body as Record<string, unknown>
     if (typeof record.error === 'string') return record.error
@@ -44,6 +44,7 @@ function errorMessage(status: number, body: unknown): string {
   }
   if (status === 401) return 'Unauthorized'
   if (status === 400) return 'Bad request'
+  if (status >= 500) return 'Request failed, API unreachable'
   return `Request failed (${status})`
 }
 
@@ -60,7 +61,10 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   try {
     response = await fetch(apiUrl(path), { ...init, headers })
   } catch {
-    throw new ApiError(0, 'Cannot reach the API. Is LifeTracker running on http://127.0.0.1:5071?')
+    throw new ApiError(
+      0,
+      'Cannot reach the API. Is LifeTracker running on http://127.0.0.1:5071?',
+    )
   }
 
   if (response.status === 204) return null
