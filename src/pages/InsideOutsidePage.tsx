@@ -2,6 +2,10 @@ import {useState} from 'react'
 import {fetchBuienradarSeries} from '../api/buienradar.ts'
 import {fetchRoomClimateDay} from '../api/climate.ts'
 import {ApiError} from '../api/client.ts'
+import {getAzureToken} from '../api/azure.ts'
+import {AzureLoginForm} from '../AzureLoginForm.tsx'
+import {DataSourceToggle} from '../DataSourceToggle.tsx'
+import {useDataSource} from '../dataSource.ts'
 import {useAuth} from '../auth/AuthProvider.tsx'
 import {IndoorOutdoorCharts} from '../charts.tsx'
 import {cacheKeys, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
@@ -18,7 +22,10 @@ import {GarminNav} from './NavBar.tsx'
 
 export function InsideOutsidePage() {
   const { logout } = useAuth()
+  const source = useDataSource()
+  const needsAzure = source === 'prod'
   const { date, requestedDate, onSubmit, requestDate } = useRequestedDate()
+  const [azureToken, setAzureToken] = useState(getAzureToken)
   const [outdoor, setOutdoor] = useState<BuienradarMeasurement[]>(
     () => readCache<BuienradarMeasurement[]>(cacheKeys.buienradar)?.value ?? [],
   )
@@ -30,19 +37,29 @@ export function InsideOutsidePage() {
   const [indoorError, setIndoorError] = useState<string | null>(null)
   const [outdoorError, setOutdoorError] = useState<string | null>(null)
   const { pending, cooldownMs, updateNow } = useLiveRefresh(
-    requestedDate,
+    `${source}:${azureToken ?? ''}:${requestedDate}`,
     async ({ mode, isCurrent }) => {
+      if (needsAzure && !azureToken) return
       const [indoorOutcome, outdoorOutcome] = await Promise.allSettled([
-        loadCache(cacheKeys.roomClimate(requestedDate), () => fetchRoomClimateDay(requestedDate), {
+        loadCache(cacheKeys.roomClimate(requestedDate), () => fetchRoomClimateDay(requestedDate, source), {
           force: mode === 'manual',
           maxAge: mode === 'poll' ? 0 : liveMinuteMs,
         }),
-        loadCache(cacheKeys.buienradar, fetchBuienradarSeries, {
+        loadCache(cacheKeys.buienradar, () => fetchBuienradarSeries(source), {
           force: mode === 'manual',
           maxAge: mode === 'poll' ? 0 : liveMinuteMs,
         }),
       ])
       if (!isCurrent()) return
+
+      if (needsAzure && indoorOutcome.status === 'rejected' && indoorOutcome.reason instanceof ApiError && indoorOutcome.reason.status === 401) {
+        setIndoor([])
+        setAzureToken(null)
+      }
+      if (needsAzure && outdoorOutcome.status === 'rejected' && outdoorOutcome.reason instanceof ApiError && outdoorOutcome.reason.status === 401) {
+        setOutdoor([])
+        setAzureToken(null)
+      }
 
       if (indoorOutcome.status === 'fulfilled') {
         setIndoor(indoorOutcome.value)
@@ -64,10 +81,10 @@ export function InsideOutsidePage() {
         setOutdoorError(outdoorOutcome.reason instanceof ApiError ? outdoorOutcome.reason.message : 'Could not load Buienradar')
       }
     },
-    liveMinuteMs,
+    needsAzure && !azureToken ? null : liveMinuteMs,
     {
       scope: refreshScopes.sensors,
-      warm: hasCache(cacheKeys.roomClimate(requestedDate)) || hasCache(cacheKeys.buienradar),
+      warm: (!needsAzure || Boolean(azureToken)) && (hasCache(cacheKeys.roomClimate(requestedDate)) || hasCache(cacheKeys.buienradar)),
     },
   )
 
@@ -84,13 +101,20 @@ export function InsideOutsidePage() {
           <h1>Inside / outside</h1>
           <GarminNav />
         </div>
-        <button type="button" className="ghost" onClick={logout}>
-          Log out
-        </button>
+        <div className="topbar-actions">
+          <DataSourceToggle />
+          <button type="button" className="ghost" onClick={logout}>
+            Log out
+          </button>
+        </div>
       </header>
 
       <p className="lede">Local ESP32 + SCD40 sensor room climate with Buienradar Heino temp/humidity correlation/comparison charts</p>
 
+      {needsAzure && !azureToken ? (
+        <AzureLoginForm onLoggedIn={setAzureToken} />
+      ) : (
+      <>
       <form className="toolbar" onSubmit={onSubmit}>
         <label>
           Date
@@ -134,6 +158,8 @@ export function InsideOutsidePage() {
       ) : null}
 
       <IndoorOutdoorCharts indoor={indoorDay} outdoor={outdoorDay} />
+      </>
+      )}
     </main>
   )
 }

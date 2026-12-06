@@ -355,7 +355,7 @@ export function ReceiptPage() {
         </button>
       </header>
 
-      <p className="lede">Upload a photo of a grocery receipt to scan the items and get their nutrition info on a micro level if available(NCCDB)<br></br><strong> (results may be inaccurate and for demo purposes this function is rate limited)</strong></p>
+      <p className="lede">Upload a photo of a grocery receipt to scan the items and get their nutrition info on a micro level if available(NCCDB)<br></br><strong> (results may be inaccurate, for demo purposes this function is rate limited and images and their results get logged for debugging and development purposes)</strong></p>
  {/* TODO proper rate limit and info */}
 
       <div className="card receipt-upload">

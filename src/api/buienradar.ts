@@ -1,19 +1,14 @@
-import {apiFetch} from './client.ts'
 import type {BuienradarMeasurement} from '../types/buienradar.ts'
-import { azureFetch } from './azure.ts'
+import {getDataSource, sourceFetch, type DataSource} from '../dataSource.ts'
 
-// export function getBuienradar(): Promise<BuienradarMeasurement[] | null> {
-//   return apiFetch<BuienradarMeasurement[]>('/api/buienradar')
-// }
-
-export function getBuienradar(): Promise<BuienradarMeasurement[] | null> {
-  return azureFetch<BuienradarMeasurement[]>('/api/buienradar')
+export function getBuienradar(source: DataSource = getDataSource()): Promise<BuienradarMeasurement[] | null> {
+  return sourceFetch<BuienradarMeasurement[]>(source, '/api/buienradar')
 }
 
-export async function fetchBuienradarSeries(): Promise<BuienradarMeasurement[]> {
-  return (await getBuienradar()) ?? []
+export async function fetchBuienradarSeries(source: DataSource = getDataSource()): Promise<BuienradarMeasurement[]> {
+  return (await getBuienradar(source)) ?? []
 }
 
-export function syncBuienradar(): Promise<BuienradarMeasurement | null> {
-  return apiFetch<BuienradarMeasurement>('/api/buienradar', { method: 'POST' })
+export function syncBuienradar(source: DataSource = getDataSource()): Promise<BuienradarMeasurement | null> {
+  return sourceFetch<BuienradarMeasurement>(source, '/api/buienradar', {method: 'POST'})
 }

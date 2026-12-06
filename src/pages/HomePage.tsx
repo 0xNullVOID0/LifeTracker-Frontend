@@ -27,6 +27,7 @@ import type {DailySleep, GarminDay} from '../types/garmin.ts'
 import {type Range} from '../range.ts'
 import {useRange} from '../useRange.ts'
 import {useRequestedDate} from '../useRequestedDate.ts'
+import {useEnv} from '../useEnv.ts'
 import {GarminNav} from './NavBar.tsx'
 import {StoredWeeks} from './StoredWeeks.tsx'
 
@@ -40,6 +41,7 @@ function sleepWindowFromSleep(sleep: DailySleep): SleepWindow | null {
 export function HomePage() {
   const { logout } = useAuth()
   const { date, requestedDate, onSubmit, requestDate } = useRequestedDate()
+  const { demo } = useEnv()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [range, setRange, stepDate] = useRange('week')
@@ -182,7 +184,7 @@ export function HomePage() {
         <div className="toolbar-actions">
           <TodayButton date={requestedDate} onToday={requestDate} />
           <UpdateNowButton onClick={updateNow} pending={activityLoading} cooldownMs={cooldownMs} />
-          <SyncPopout initialDate={requestedDate} onSynced={() => {void refreshGarminDays()}} />
+          <SyncPopout initialDate={requestedDate} onSynced={() => {void refreshGarminDays()}} demo={demo} />
         </div>
         <RangeToggle value={range} onChange={setRange} />
       </form>

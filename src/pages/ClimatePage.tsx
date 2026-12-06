@@ -1,7 +1,10 @@
-import {type FormEvent, useState} from 'react'
+import {useState} from 'react'
 import {fetchRoomClimateDay} from '../api/climate.ts'
-import {azureLogin, getAzureToken} from '../api/azure.ts'
+import {getAzureToken} from '../api/azure.ts'
 import {ApiError} from '../api/client.ts'
+import {AzureLoginForm} from '../AzureLoginForm.tsx'
+import {DataSourceToggle} from '../DataSourceToggle.tsx'
+import {useDataSource} from '../dataSource.ts'
 import {useAuth} from '../auth/AuthProvider.tsx'
 import {RoomClimateCharts} from '../charts.tsx'
 import {cacheKeys, dropCache, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
@@ -15,23 +18,23 @@ import {GarminNav} from './NavBar.tsx'
 
 export function ClimatePage() {
   const { logout } = useAuth()
+  const source = useDataSource()
+  const needsAzure = source === 'prod'
   const { date, requestedDate, onSubmit, requestDate } = useRequestedDate()
   const [azureToken, setAzureToken] = useState(getAzureToken)
-  const [azurePassword, setAzurePassword] = useState('')
   const [rows, setRows] = useState<RoomClimateMeasurement[] | null>(() => {
     const cached = readCache<RoomClimateMeasurement[]>(cacheKeys.roomClimate(requestedDate))
     return cached?.value ?? null
   })
   const [error, setError] = useState<string | null>(null)
-  const [signingIn, setSigningIn] = useState(false)
-  const warm = Boolean(azureToken) && hasCache(cacheKeys.roomClimate(requestedDate))
+  const warm = (!needsAzure || Boolean(azureToken)) && hasCache(cacheKeys.roomClimate(requestedDate))
 
   const { pending, cooldownMs, updateNow } = useLiveRefresh(
-    `${azureToken ?? ''}:${requestedDate}`,
+    `${source}:${azureToken ?? ''}:${requestedDate}`,
     async ({ mode, isCurrent }) => {
-      if (!azureToken) return
+      if (needsAzure && !azureToken) return
       try {
-        const result = await loadCache(cacheKeys.roomClimate(requestedDate), () => fetchRoomClimateDay(requestedDate), {
+        const result = await loadCache(cacheKeys.roomClimate(requestedDate), () => fetchRoomClimateDay(requestedDate, source), {
           force: mode === 'manual',
           maxAge: mode === 'poll' ? 0 : liveMinuteMs,
         })
@@ -40,7 +43,7 @@ export function ClimatePage() {
         setError(null)
       } catch (caught) {
         if (!isCurrent()) return
-        if (caught instanceof ApiError && caught.status === 401) {
+        if (needsAzure && caught instanceof ApiError && caught.status === 401) {
           dropCache(cacheKeys.roomClimate(requestedDate))
           setRows(null)
           setAzureToken(null)
@@ -48,33 +51,14 @@ export function ClimatePage() {
           return
         }
         if (mode === 'initial' && !hasCache(cacheKeys.roomClimate(requestedDate))) setRows(null)
-        setError(caught instanceof ApiError ? caught.message : 'Could not load room climate from Azure')
+        setError(caught instanceof ApiError ? caught.message : 'Could not load room climate')
       }
     },
-    azureToken ? liveMinuteMs : null,
+    needsAzure && !azureToken ? null : liveMinuteMs,
     { scope: refreshScopes.sensors, warm },
   )
 
   const dayRows = rows ?? emptyClimate
-
-  async function onAzureLogin(event: FormEvent) {
-    event.preventDefault()
-    setError(null)
-    setSigningIn(true)
-    try {
-      await azureLogin(azurePassword)
-      setAzureToken(getAzureToken())
-      setAzurePassword('')
-    } catch (caught) {
-      if (caught instanceof ApiError && caught.status === 401) {
-        setError('Wrong Azure password')
-      } else {
-        setError('Azure login failed')
-      }
-    } finally {
-      setSigningIn(false)
-    }
-  }
 
   return (
     <main className="page wide">
@@ -83,31 +67,18 @@ export function ClimatePage() {
           <h1>Room climate</h1>
           <GarminNav />
         </div>
-        <button type="button" className="ghost" onClick={logout}>
-          Log out
-        </button>
+        <div className="topbar-actions">
+          <DataSourceToggle />
+          <button type="button" className="ghost" onClick={logout}>
+            Log out
+          </button>
+        </div>
       </header>
 
       <p className="lede">Room climate measurements from ESP32 + SCD40 sensor</p>
 
-      {!azureToken ? (
-        <form className="card" onSubmit={onAzureLogin}>
-          <label>
-            Azure password
-            <input
-              type="password"
-              name="azure-password"
-              autoComplete="current-password"
-              value={azurePassword}
-              onChange={(event) => setAzurePassword(event.target.value)}
-              required
-            />
-          </label>
-          {error ? <p className="error">{error}</p> : null}
-          <button type="submit" disabled={signingIn}>
-            {signingIn ? 'Signing in…' : 'Sign in to Azure'}
-          </button>
-        </form>
+      {needsAzure && !azureToken ? (
+        <AzureLoginForm onLoggedIn={setAzureToken} />
       ) : (
         <>
           <form className="toolbar" onSubmit={onSubmit}>

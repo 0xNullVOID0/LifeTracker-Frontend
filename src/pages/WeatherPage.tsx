@@ -1,6 +1,10 @@
 import {useState} from 'react'
 import {fetchBuienradarSeries, syncBuienradar} from '../api/buienradar.ts'
+import {getAzureToken} from '../api/azure.ts'
 import {ApiError} from '../api/client.ts'
+import {AzureLoginForm} from '../AzureLoginForm.tsx'
+import {DataSourceToggle} from '../DataSourceToggle.tsx'
+import {useDataSource} from '../dataSource.ts'
 import {useAuth} from '../auth/AuthProvider.tsx'
 import {BuienradarCharts} from '../charts.tsx'
 import {cacheKeys, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
@@ -15,7 +19,10 @@ import {GarminNav} from './NavBar.tsx'
 
 export function WeatherPage() {
   const { logout } = useAuth()
+  const source = useDataSource()
+  const needsAzure = source === 'prod'
   const { date, requestedDate, onSubmit, requestDate } = useRequestedDate()
+  const [azureToken, setAzureToken] = useState(getAzureToken)
   const [rows, setRows] = useState<BuienradarMeasurement[] | null>(
     () => readCache<BuienradarMeasurement[]>(cacheKeys.buienradar)?.value ?? null,
   )
@@ -23,10 +30,11 @@ export function WeatherPage() {
   const [syncing, setSyncing] = useState(false)
 
   const { pending, cooldownMs, updateNow } = useLiveRefresh(
-    'buienradar',
+    `${source}:${azureToken ?? ''}`,
     async ({ mode, isCurrent }) => {
+      if (needsAzure && !azureToken) return
       try {
-        const result = await loadCache(cacheKeys.buienradar, fetchBuienradarSeries, {
+        const result = await loadCache(cacheKeys.buienradar, () => fetchBuienradarSeries(source), {
           force: mode === 'manual',
           maxAge: mode === 'poll' ? 0 : liveMinuteMs,
         })
@@ -35,12 +43,18 @@ export function WeatherPage() {
         setError(null)
       } catch (caught) {
         if (!isCurrent()) return
+        if (needsAzure && caught instanceof ApiError && caught.status === 401) {
+          setRows(null)
+          setAzureToken(null)
+          setError('Azure session expired. Sign in again.')
+          return
+        }
         if (mode === 'initial' && !hasCache(cacheKeys.buienradar)) setRows(null)
         setError(caught instanceof ApiError ? caught.message : 'Could not load Weather')
       }
     },
-    liveMinuteMs,
-    { scope: refreshScopes.sensors, warm: hasCache(cacheKeys.buienradar) },
+    needsAzure && !azureToken ? null : liveMinuteMs,
+    { scope: refreshScopes.sensors, warm: hasCache(cacheKeys.buienradar) && (!needsAzure || Boolean(azureToken)) },
   )
 
   const dayRows = rows ? buienradarDay(rows, requestedDate) : emptyBuienradar
@@ -51,8 +65,8 @@ export function WeatherPage() {
     setSyncing(true)
     setError(null)
     try {
-      await syncBuienradar()
-      const result = await loadCache(cacheKeys.buienradar, fetchBuienradarSeries, { force: true })
+      await syncBuienradar(source)
+      const result = await loadCache(cacheKeys.buienradar, () => fetchBuienradarSeries(source), { force: true })
       setRows(result)
       setError(null)
     } catch (caught) {
@@ -69,13 +83,20 @@ export function WeatherPage() {
           <h1>Weather</h1>
           <GarminNav />
         </div>
-        <button type="button" className="ghost" onClick={logout}>
-          Log out
-        </button>
+        <div className="topbar-actions">
+          <DataSourceToggle />
+          <button type="button" className="ghost" onClick={logout}>
+            Log out
+          </button>
+        </div>
       </header>
 
       <p className="lede">Heino station measurements</p>
 
+      {needsAzure && !azureToken ? (
+        <AzureLoginForm onLoggedIn={setAzureToken} />
+      ) : (
+      <>
       <form className="toolbar" onSubmit={onSubmit}>
          {/* TODO: add day/week/month range charts + stepping like SleepPage/HeartRatePage */}
         <label>
@@ -144,6 +165,8 @@ export function WeatherPage() {
           <BuienradarCharts measurements={dayRows} />
         </>
       ) : null}
+      </>
+      )}
     </main>
   )
 }

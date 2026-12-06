@@ -70,6 +70,17 @@ h1 {
   margin-bottom: 1.5rem;
 }
 
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.source-toggle {
+  align-items: center;
+}
+
 .nav {
   display: flex;
   flex-wrap: wrap;

@@ -67,6 +67,14 @@ export function dropCache(key: string) {
   slots.delete(key)
 }
 
+// Drop every cached slot whose key starts with one of the prefixes
+// Used when the active data source changes so rows from the previous backend/DB are not served from cache for the new source
+export function dropCachePrefixes(...prefixes: string[]) {
+  for (const key of [...slots.keys()]) {
+    if (prefixes.some((prefix) => key.startsWith(prefix))) slots.delete(key)
+  }
+}
+
 export async function loadCache<T>(
   key: string,
   load: () => Promise<T>,

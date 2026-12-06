@@ -7,6 +7,7 @@ import {fromIsoDate, toIsoDate, todayLocal} from './dates.ts'
 type SyncPopoutProps = {
   initialDate: string
   onSynced: () => void
+  demo?: boolean
 }
 
 function presetRange(days: number): DateRange {
@@ -17,7 +18,7 @@ function presetRange(days: number): DateRange {
   }
 }
 
-export function SyncPopout({initialDate, onSynced}: SyncPopoutProps) {
+export function SyncPopout({initialDate, onSynced, demo = false}: SyncPopoutProps) {
   const [open, setOpen] = useState(false)
   const [range, setRange] = useState<DateRange>(() => presetRange(14))
   const [month, setMonth] = useState<Date>(() => fromIsoDate(initialDate))
@@ -55,7 +56,7 @@ export function SyncPopout({initialDate, onSynced}: SyncPopoutProps) {
   const valid = spanDays != null && spanDays <= 31
 
   async function runSync() {
-    if (!range.from || !range.to || !valid || pending) return
+    if (demo || !range.from || !range.to || !valid || pending) return
     setPending(true)
     setElapsed(0)
     setError(null)
@@ -78,6 +79,8 @@ export function SyncPopout({initialDate, onSynced}: SyncPopoutProps) {
         className="ghost"
         aria-haspopup="dialog"
         aria-expanded={open}
+        disabled={demo}
+        title={demo ? 'Syncing is disabled in demo mode' : undefined}
         onClick={() => {
           if (!open) setMonth(fromIsoDate(initialDate))
           setOpen((current) => !current)
