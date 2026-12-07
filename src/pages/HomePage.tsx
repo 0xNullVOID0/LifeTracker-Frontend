@@ -3,12 +3,15 @@ import {useNavigate, useSearchParams} from 'react-router-dom'
 import {getGarminDays} from '../api/garmin.ts'
 import {ApiError} from '../api/client.ts'
 import {useAuth} from '../auth/AuthProvider.tsx'
+import {DataGapNote} from '../DataGapNote.tsx'
+import {DayGapNote} from '../DayGapNote.tsx'
 import {ErrorNote} from '../ErrorNote.tsx'
 import {HeartRateChart, HeartRateTrendChart, SleepWeekChart, type SleepWindow} from '../charts.tsx'
 import {cacheKeys, cachedSlice, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {publishGarminDays} from '../garminCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
-import {addDays, fromIsoDate, formatSeconds, isoWeek, startOfMonth, startOfWeek, todayLocal} from '../dates.ts'
+import {addDays, fromIsoDate, formatSeconds, isoWeek, localDayStart, startOfMonth, startOfWeek, todayLocal} from '../dates.ts'
+import {analyzeCoverage, missingDates, timestampsOf} from '../gaps.ts'
 import {RangeToggle} from '../RangeToggle.tsx'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
 import {SyncPopout} from '../SyncPopout.tsx'
@@ -123,6 +126,23 @@ export function HomePage() {
   const heartRateTrendDays = cachedSlice(days, `home-heart-trend:${range}:${requestedDate}`, () =>
     days.filter((day) => dates.includes(day.date) && day.heartRate),
   )
+  const sleepNightDates = new Set(overviewNights.filter((night) => night.sleep).map((night) => night.date))
+  const heartTrendDateSet = new Set(heartRateTrendDays.map((day) => day.date))
+  const heartWindowStart = heartDates.length > 0 ? localDayStart(heartDates[0]) : 0
+  const heartWindowEnd = heartDates.length > 0
+    ? Math.min(localDayStart(heartDates[heartDates.length - 1], 1), now.getTime())
+    : 0
+  const heartCoverage = heartSamples.length > 0
+    ? analyzeCoverage(timestampsOf(heartSamples), heartWindowStart, heartWindowEnd)
+    : null
+    
+  // A missing whole day already shows in the day note don't also report it as one giant intraday "gap"
+  // Only surface sample gaps when every day has data
+  const heartMissingDayCount = missingDates(heartDates, (day) => heartTrendDateSet.has(day)).missing.length
+  const sleepDayList = overviewNights.map((night) => night.date)
+  const sleepMissing = missingDates(sleepDayList, (day) => sleepNightDates.has(day)).missing
+  const heartMissing = missingDates(heartDates, (day) => heartTrendDateSet.has(day)).missing
+  const sameDayGaps = sleepMissing.length > 0 && sleepMissing.join() === heartMissing.join()
 
   const sleepTitle =
     range === 'month'
@@ -191,6 +211,25 @@ export function HomePage() {
       </form>
 
       <ErrorNote message={error} />
+      {heartMissingDayCount === 0 ? (
+        <DataGapNote label="Heart rate samples" coverage={heartCoverage} />
+      ) : null}
+      {range !== 'day' ? (
+        <>
+          {sameDayGaps ? (
+            <DayGapNote
+              label="Sleep and heart rate"
+              dates={sleepDayList}
+              has={(day) => sleepNightDates.has(day) && heartTrendDateSet.has(day)}
+            />
+          ) : (
+            <>
+              <DayGapNote label="Sleep" dates={sleepDayList} has={(day) => sleepNightDates.has(day)} />
+              <DayGapNote label="Heart rate" dates={heartDates} has={(day) => heartTrendDateSet.has(day)} />
+            </>
+          )}
+        </>
+      ) : null}
 
       <StoredWeeks
         days={days}

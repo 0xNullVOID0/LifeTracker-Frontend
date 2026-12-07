@@ -2,12 +2,15 @@ import {useState} from 'react'
 import {getDailyHeartRate, getDailySleep, getGarminDays} from '../api/garmin.ts'
 import {ApiError} from '../api/client.ts'
 import {useAuth} from '../auth/AuthProvider.tsx'
+import {DataGapNote} from '../DataGapNote.tsx'
+import {DayGapNote} from '../DayGapNote.tsx'
 import {ErrorNote} from '../ErrorNote.tsx'
 import type {DailyHeartRate, DailySleep, GarminDay} from '../types/garmin.ts'
 import {HeartRateChart, HeartRateTrendChart, type SleepWindow} from '../charts.tsx'
 import {cacheKeys, cachedSlice, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
-import {addDays, fromIsoDate, isoWeek} from '../dates.ts'
+import {addDays, fromIsoDate, isoWeek, localDayStart} from '../dates.ts'
+import {analyzeCoverage, missingDates, timestampsOf} from '../gaps.ts'
 import {publishGarminDays} from '../garminCache.ts'
 import {monthDates, sleepByDate, weekDates} from '../sleepMath.ts'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
@@ -16,6 +19,7 @@ import {useDateState} from '../useDateState.ts'
 import {liveSlowMs, useLiveRefresh} from '../useLiveRefresh.ts'
 import {useRange} from '../useRange.ts'
 import {useRequestedDate} from '../useRequestedDate.ts'
+import {useNow} from '../useNow.ts'
 import {GarminNav} from './NavBar.tsx'
 
 function formatTimestamp(value: string): string {
@@ -131,6 +135,14 @@ export function HeartRatePage() {
   const periodTrendDays = cachedSlice(days, `heart-trend:${range}:${requestedDate}`, () =>
     days.filter((day) => heartDates.includes(day.date) && day.heartRate),
   )
+  const periodTrendDates = new Set(periodTrendDays.map((day) => day.date))
+  const now = useNow()
+  const sampleWindowStart = heartDates.length > 0 ? localDayStart(heartDates[0]) : 0
+  const sampleWindowEnd = heartDates.length > 0 ? Math.min(localDayStart(heartDates[heartDates.length - 1], 1), now) : 0
+  const heartCoverage = heartSamples.length > 0
+    ? analyzeCoverage(timestampsOf(heartSamples), sampleWindowStart, sampleWindowEnd)
+    : null
+  const heartMissingDayCount = missingDates(heartDates, (day) => periodTrendDates.has(day)).missing.length
   const periodSleepWindows = cachedSlice(days, `heart-windows:${range}:${requestedDate}`, () => {
     const sleepMap = sleepByDate(days)
     const sleepDates = new Set<string>()
@@ -173,6 +185,12 @@ export function HeartRatePage() {
       </form>
 
       <ErrorNote message={error} />
+      {heartMissingDayCount === 0 ? <DataGapNote label="Heart rate samples" coverage={heartCoverage} /> : null}
+      <DayGapNote
+        label="Heart rate"
+        dates={range === 'day' ? [] : heartDates}
+        has={(day) => periodTrendDates.has(day)}
+      />
 
       {range === 'day' ? (
         <>

@@ -1,4 +1,4 @@
-import {appTimeZone} from './dates.ts'
+import {appTimeZone, todayLocal} from './dates.ts'
 
 const MIN_GAP_MS = 10 * 60 * 1000
 
@@ -64,13 +64,38 @@ export function coveragePercent(coverage: DataCoverage): number {
   return Math.round(coverage.fraction * 100)
 }
 
-export function formatGapStamp(ms: number): string {
-  return new Intl.DateTimeFormat(undefined, {
+// "Mon Nov 30" weekday, month, day in that order with no locale commas, toLocaleDateString inserts commas like "Mon, Nov 30" in some locales
+export function formatDayLabel(value: Date | number): string {
+  const date = value instanceof Date ? value : new Date(value)
+  const parts = new Intl.DateTimeFormat(undefined, {
     weekday: 'short',
+    month: 'short',
     day: 'numeric',
+    timeZone: appTimeZone,
+  }).formatToParts(date)
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((entry) => entry.type === type)?.value ?? ''
+  return `${part('weekday')} ${part('month')} ${part('day')}`
+}
+
+export function formatGapStamp(ms: number): string {
+  const date = new Date(ms)
+  const time = new Intl.DateTimeFormat(undefined, {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
     timeZone: appTimeZone,
-  }).format(new Date(ms))
+  }).format(date)
+  return `${formatDayLabel(date)} ${time}`
+}
+
+// Per-day counterpart of analyzeCoverage for summary data (Garmin sleep,
+// heart-rate, stress): dates in the range that are missing a record. Days after
+// today are ignored so a future-looking week/month isn't flagged as incomplete.
+export function missingDates(
+  dates: string[],
+  has: (date: string) => boolean,
+): { missing: string[]; considered: number } {
+  const today = todayLocal()
+  const considered = dates.filter((date) => date <= today)
+  return { missing: considered.filter((date) => !has(date)), considered: considered.length }
 }

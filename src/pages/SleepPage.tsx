@@ -2,6 +2,7 @@ import {useState} from 'react'
 import {getAwakeWindow, getDailySleep, getGarminDays} from '../api/garmin.ts'
 import {ApiError} from '../api/client.ts'
 import {useAuth} from '../auth/AuthProvider.tsx'
+import {DayGapNote} from '../DayGapNote.tsx'
 import {ErrorNote} from '../ErrorNote.tsx'
 import type {AwakeWindow, DailySleep, GarminDay} from '../types/garmin.ts'
 import {SleepStagesChart, SleepWeekChart} from '../charts.tsx'
@@ -124,6 +125,7 @@ export function SleepPage() {
     range === 'month'
       ? `Sleep for ${fromIsoDate(requestedDate).toLocaleString(undefined, { month: 'long' })}`
       : `Sleep for Week ${isoWeek(requestedDate)}`
+  const periodSleepDates = new Set(periodNights.filter((night) => night.sleep).map((night) => night.date))
 
   return (
     <main className="page wide">
@@ -154,6 +156,11 @@ export function SleepPage() {
 
       <ErrorNote message={error && error === awakeError ? error : error ? `Sleep: ${error}` : null} />
       <ErrorNote message={awakeError && awakeError !== error ? `Awake window: ${awakeError}` : null} />
+      <DayGapNote
+        label="Sleep"
+        dates={range === 'day' ? [] : periodNights.map((night) => night.date)}
+        has={(day) => periodSleepDates.has(day)}
+      />
 
       {range !== 'day' ? (
         <SleepWeekChart

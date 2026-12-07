@@ -7,7 +7,7 @@ export function DataGapNote({ label, coverage }: { label: string; coverage: Data
   const largest = coverage.largest
   return (
     <p className="warning" role="status">
-      {label} data missing for {hours} h ({100 - coveragePercent(coverage)}% of the period). {coverage.count} gap
+      {label} missing for {hours} h ({100 - coveragePercent(coverage)}% of the period). {coverage.count} gap
       {coverage.count === 1 ? '' : 's'}, longest {formatGapStamp(largest.start)} → {formatGapStamp(largest.end)}.
     </p>
   )

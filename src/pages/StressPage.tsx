@@ -2,12 +2,14 @@
 import {getDailyStress, getGarminDays} from '../api/garmin.ts'
 import {ApiError} from '../api/client.ts'
 import {useAuth} from '../auth/AuthProvider.tsx'
+import {DayGapNote} from '../DayGapNote.tsx'
 import {ErrorNote} from '../ErrorNote.tsx'
 import type {DailyStress, GarminDay} from '../types/garmin.ts'
 import {StressTrendChart} from '../charts.tsx'
 import {cacheKeys, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {DateStepper, StepChevron} from '../DateStepper.tsx'
 import {addDays} from '../dates.ts'
+import {monthDates} from '../sleepMath.ts'
 import {publishGarminDays} from '../garminCache.ts'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
 import {useDateState} from '../useDateState.ts'
@@ -40,6 +42,7 @@ export function StressPage() {
     () => days.filter((day) => day.date.startsWith(month) && day.stress),
     [days, month],
   )
+  const trendDateSet = new Set(trendDays.map((day) => day.date))
   const monthLabel = new Date(`${month}-01T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
   const { pending, cooldownMs, updateNow } = useLiveRefresh(
     requestedDate,
@@ -123,6 +126,7 @@ export function StressPage() {
       </form>
 
       <ErrorNote message={error} />
+      <DayGapNote label="Stress" dates={monthDates(`${month}-01`)} has={(day) => trendDateSet.has(day)} />
 
       {empty && !error ? (
         <p className="empty">No stress row for {requestedDate} (204). Try another date, or run Demo compose so seed data exists.</p>
