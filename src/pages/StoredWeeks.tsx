@@ -28,7 +28,7 @@ function groupWeeks(days: GarminDay[]): StoredWeek[] {
     key,
     label: `Week ${isoWeek(key)}`,
     rangeLabel: `${key.slice(5)}–${addDays(key, 6).slice(5)}`,
-    days: list.sort((a, b) => (a.date < b.date ? 1 : -1)),
+    days: list.sort((a, b) => (a.date > b.date ? 1 : -1)),
   }))
   return weeks.sort((a, b) => (a.key < b.key ? 1 : -1))
 }

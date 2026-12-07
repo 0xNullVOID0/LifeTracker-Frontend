@@ -6,7 +6,7 @@ import {useAuth} from '../auth/AuthProvider.tsx'
 import {DataGapNote} from '../DataGapNote.tsx'
 import {DayGapNote} from '../DayGapNote.tsx'
 import {ErrorNote} from '../ErrorNote.tsx'
-import {HeartRateChart, HeartRateTrendChart, SleepWeekChart, type SleepWindow} from '../charts.tsx'
+import {HeartRateChart, HeartRateTrendChart, SleepStagesChart, SleepWeekChart, type SleepWindow} from '../charts.tsx'
 import {cacheKeys, cachedSlice, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {publishGarminDays} from '../garminCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
@@ -148,6 +148,7 @@ export function HomePage() {
     range === 'month'
       ? `Sleep for ${fromIsoDate(requestedDate).toLocaleString(undefined, { month: 'long' })}`
       : `Sleep for Week ${isoWeek(requestedDate)}`
+  const daySleep = range === 'day' ? days.find((day) => day.date === requestedDate)?.sleep ?? null : null
 
   const heartTitle =
     range === 'month'
@@ -238,6 +239,24 @@ export function HomePage() {
         onSelectWeek={(weekStart) => selectStored('week', weekStart)}
       />
 
+      {range === 'day' && daySleep ? <SleepStagesChart sleep={daySleep} /> : null}
+
+      <section className="card metrics">
+        <p>
+          <span>Sleep this {range}</span>
+          <strong>{formatSeconds(stats.totalSeconds)}</strong>
+        </p>
+        <p>
+          <span>Target ({stats.nights} × 8h)</span>
+          <strong>{formatSeconds(stats.targetSeconds)}</strong>
+        </p>
+        <p>
+          <span>Shortfall</span>
+          <strong>{formatSeconds(stats.shortfallSeconds)}</strong>
+        </p>
+        <p className="empty">Extra sleep on long nights do not cancel sleep debt.</p>
+      </section>
+
       {isCurrentPeriod ? (
         <section className="card metrics">
           <p>
@@ -277,21 +296,6 @@ export function HomePage() {
               </p>
             </>
           ) : null}
-          <p>
-            <span>Sleep this {range}</span>
-            <strong>{formatSeconds(stats.totalSeconds)}</strong>
-          </p>
-          <p>
-            <span>Target ({stats.nights} × 8h)</span>
-            <strong>{formatSeconds(stats.targetSeconds)}</strong>
-          </p>
-          <p>
-            <span>Shortfall</span>
-            <strong>{formatSeconds(stats.shortfallSeconds)}</strong>
-          </p>
-          <p className="empty">
-            Extra sleep on long nights do not cancel sleep debt.
-          </p>
         </section>
       ) : null}
 

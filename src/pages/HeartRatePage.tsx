@@ -143,6 +143,8 @@ export function HeartRatePage() {
     ? analyzeCoverage(timestampsOf(heartSamples), sampleWindowStart, sampleWindowEnd)
     : null
   const heartMissingDayCount = missingDates(heartDates, (day) => periodTrendDates.has(day)).missing.length
+  // Summaries without samples: the day has resting/min/max but nothing to chart.
+  const summariesWithoutSamples = periodTrendDays.filter((day) => (day.heartRate?.samples.length ?? 0) === 0).length
   const periodSleepWindows = cachedSlice(days, `heart-windows:${range}:${requestedDate}`, () => {
     const sleepMap = sleepByDate(days)
     const sleepDates = new Set<string>()
@@ -186,6 +188,13 @@ export function HeartRatePage() {
 
       <ErrorNote message={error} />
       {heartMissingDayCount === 0 ? <DataGapNote label="Heart rate samples" coverage={heartCoverage} /> : null}
+      {summariesWithoutSamples > 0 && heartSamples.length === 0 ? (
+        <p className="warning" role="status">
+          {summariesWithoutSamples} day{summariesWithoutSamples === 1 ? '' : 's'} in this period have a heart-rate
+          summary but no stored samples, so there is nothing to chart. Re-sync{' '}
+          {summariesWithoutSamples === 1 ? 'that day' : 'those days'} to fetch the samples.
+        </p>
+      ) : null}
       <DayGapNote
         label="Heart rate"
         dates={range === 'day' ? [] : heartDates}
