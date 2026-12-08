@@ -12,7 +12,7 @@ export function getRoomClimateByDay(date: string, source: DataSource = getDataSo
 }
 
 // Range query reuses the backend's existing ?start=&end= support
-// both are UTC instants (local day boundaries serialized with toISOString() )
+// Both are UTC instants, for calendar ranges the caller serializes Amsterdam day boundaries
 export function getRoomClimateRange(startIso: string, endIso: string, source: DataSource = getDataSource()): Promise<RoomClimateMeasurement[] | null> {
   return sourceFetch<RoomClimateMeasurement[]>(
     source,

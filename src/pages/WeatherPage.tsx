@@ -15,7 +15,7 @@ import {useAuth} from '../auth/AuthProvider.tsx'
 import {BuienradarCharts} from '../charts/weather.tsx'
 import {cacheKeys, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
-import {addDays, localDayStart} from '../dates.ts'
+import {addDays, appDayStart, formatSlashDate} from '../dates.ts'
 import {analyzeCoverage, coveragePercent, timestampsOf} from '../gaps.ts'
 import type {BuienradarMeasurement} from '../types/buienradar.ts'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
@@ -73,8 +73,8 @@ export function WeatherPage() {
   const dayRows = rows ? view === 'week' ? buienradarRange(rows, dateRange) 
   : buienradarDay(rows, requestedDate) : emptyBuienradar
   const latest = dayRows.length > 0 ? newest(dayRows) : null
-  const windowStart = localDayStart(rangeStart)
-  const windowEnd = Math.min(localDayStart(rangeEnd, 1), Math.floor(now / 60000) * 60000)
+  const windowStart = appDayStart(rangeStart)
+  const windowEnd = Math.min(appDayStart(rangeEnd, 1), now)
   const coverage = analyzeCoverage(timestampsOf(dayRows), windowStart, windowEnd)
 
   async function onSync() {
@@ -137,7 +137,7 @@ export function WeatherPage() {
       <DataGapNote label="Weather" coverage={coverage} />
 
       {!pending && dayRows.length === 0 ? (
-        <p className="empty">No Weather rows for {view === 'week' ? `${rangeStart} – ${rangeEnd}` : requestedDate}.</p>
+         <p className="empty">No Weather rows for {view === 'week' ? `${formatSlashDate(rangeStart)} – ${formatSlashDate(rangeEnd)}` : formatSlashDate(requestedDate)}.</p>
       ) : null}
 
       {latest ? (

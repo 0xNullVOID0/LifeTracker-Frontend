@@ -102,7 +102,7 @@ function CompareSeries({
             <Tooltip
               filterNull
               labelFormatter={(value) => labelFormatter(Number(value))}
-              formatter={(value, name) => `${String(name)}: ${formatClimateTick(Number(value ?? 0), 'decimal')}${unit}`}
+              formatter={(value) => `${formatClimateTick(Number(value ?? 0), 'decimal')}${unit}`}
             />
             <Line
               type="linear"

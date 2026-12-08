@@ -647,12 +647,17 @@ button.ghost {
 }
 
 .chart-tooltip {
-  background: var(--card);
+  background: #fff;
   border: 1px solid var(--border);
   padding: 0.4rem 0.55rem;
   border-radius: 6px;
   font-size: 0.85rem;
-  color: var(--text-h);
+  color: #14111a;
+}
+
+/* Prevent unreadable white text on white tooltip bg */
+.recharts-default-tooltip .recharts-tooltip-label {
+  color: #14111a !important;
 }
 
 .quota-card .error,

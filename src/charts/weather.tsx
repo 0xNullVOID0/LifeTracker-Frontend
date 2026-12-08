@@ -63,17 +63,15 @@ function TempHumidityChart({
             />
             <Tooltip
               labelFormatter={(value) => labelFormatter(Number(value))}
-              formatter={(value, name) => {
-                const channel = name === 'temperature' ? 'Temp' : 'Humidity'
-                const valueText =
-                  name === 'temperature'
-                    ? `${Number(value ?? 0).toFixed(1)}°C`
-                    : `${Number(value ?? 0).toFixed(1)}%`
-                return `${channel}: ${valueText}`
-              }}
+              formatter={(value, name) =>
+                name === 'Temp'
+                  ? `${Number(value ?? 0).toFixed(1)}°C`
+                  : `${Number(value ?? 0).toFixed(1)}%`
+              }
             />
             <Line
               yAxisId="temp"
+              name="Temp"
               type="linear"
               dataKey="temperature"
               stroke={colors.line}
@@ -84,6 +82,7 @@ function TempHumidityChart({
             />
             <Line
               yAxisId="humid"
+              name="Humidity"
               type="linear"
               dataKey="humidity"
               stroke={colors.avgLine}
@@ -137,9 +136,9 @@ function RainBars({
             />
             <Tooltip
               labelFormatter={(value) => labelFormatter(Number(value))}
-              formatter={(value) => `Rain: ${Number(value ?? 0).toFixed(1)} mm`}
+              formatter={(value) => `${Number(value ?? 0).toFixed(1)} mm`}
             />
-            <Bar dataKey="precipitation" fill={colors.avgLine} maxBarSize={18} />
+            <Bar dataKey="precipitation" name="Rain" fill={colors.avgLine} maxBarSize={18} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -183,6 +182,7 @@ export function BuienradarCharts({ measurements, multiDay = false }: { measureme
       <RainBars data={data} colors={colors} multiDay={multiDay} />
       <ClimateSeries
         title="Wind"
+        name="Wind"
         data={data}
         dataKey="windspeed"
         unit=" m/s"
@@ -193,6 +193,7 @@ export function BuienradarCharts({ measurements, multiDay = false }: { measureme
       />
       <ClimateSeries
         title="Sun power"
+        name="Sun power"
         data={data}
         dataKey="sunpower"
         unit=""

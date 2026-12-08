@@ -50,9 +50,7 @@ export function sensorTimeAxis(points: { t: number }[], multiDay: boolean) {
     const last = points[points.length - 1].t
     for (let day = 0, t = appDayStart(first); t <= last; t = appDayStart(first, ++day)) ticks.push(t)
   }
-  const dayLabel = (value: number) => new Date(value).toLocaleDateString(undefined, {
-    weekday: 'short', day: 'numeric', month: 'numeric', timeZone: appTimeZone,
-  })
+  const dayLabel = (value: number) => formatDayLabel(toIsoDateInZone(new Date(value)))
   return {
     ticks: multiDay ? ticks : undefined,
     tickFormatter: (value: number) => multiDay ? dayLabel(value) : formatTimeInZone(value),

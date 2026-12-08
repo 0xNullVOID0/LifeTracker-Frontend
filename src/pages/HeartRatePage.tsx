@@ -9,7 +9,7 @@ import type {DailyHeartRate, DailySleep, GarminDay} from '../types/garmin.ts'
 import {HeartRateChart, HeartRateTrendChart, type SleepWindow} from '../charts/heartRate.tsx'
 import {cacheKeys, cachedSlice, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
-import {addDays, fromIsoDate, isoWeek, localDayStart} from '../dates.ts'
+import {addDays, formatSlashDateUS, fromIsoDate, isoWeek, localDayStart} from '../dates.ts'
 import {analyzeCoverage, missingDates, timestampsOf} from '../gaps.ts'
 import {publishGarminDays} from '../garminCache.ts'
 import {monthDates, sleepByDate, weekDates} from '../sleepMath.ts'
@@ -25,7 +25,7 @@ import {GarminNav} from './NavBar.tsx'
 function formatTimestamp(value: string): string {
   const parsed = new Date(value)
   if (Number.isNaN(parsed.getTime())) return value
-  return parsed.toLocaleString(undefined, { hour12: false })
+  return parsed.toLocaleString(undefined, { hour12: false }).replace(',', '')
 }
 
 function readSleepWindows(date: string): SleepWindow[] | undefined {
@@ -219,7 +219,7 @@ export function HeartRatePage() {
               <section className="card metrics">
                 <p>
                   <span>Date</span>
-                  <strong>{data.date}</strong>
+                  <strong>{formatSlashDateUS(data.date)}</strong>
                 </p>
                 <p>
                   <span>Resting</span>

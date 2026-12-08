@@ -15,7 +15,7 @@ import {useAuth} from '../auth/AuthProvider.tsx'
 import {IndoorOutdoorCharts} from '../charts/indoorOutdoor.tsx'
 import {cacheKeys, dropCache, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
-import {addDays, localDayStart} from '../dates.ts'
+import {addDays, appDayStart, formatSlashDate, todayLocal} from '../dates.ts'
 import {analyzeCoverage, coveragePercent, timestampsOf} from '../gaps.ts'
 import type {BuienradarMeasurement} from '../types/buienradar.ts'
 import type {RoomClimateMeasurement} from '../types/climate.ts'
@@ -55,7 +55,7 @@ export function InsideOutsidePage() {
     async ({ mode, isCurrent }) => {
       if (needsAzure && !azureToken) return
       const loadIndoor = () => view === 'week'
-        ? fetchRoomClimateRange(new Date(localDayStart(rangeStart)).toISOString(), new Date(localDayStart(rangeEnd, 1) - 1).toISOString(), source)
+        ? fetchRoomClimateRange(new Date(appDayStart(rangeStart)).toISOString(), new Date(appDayStart(rangeEnd, 1) - 1).toISOString(), source)
         : fetchRoomClimateDay(requestedDate, source)
       const [indoorOutcome, outdoorOutcome] = await Promise.allSettled([
         loadCache(indoorKey, loadIndoor, {
@@ -109,8 +109,8 @@ export function InsideOutsidePage() {
   const indoorDay = view === 'week' ? indoor : climateDay(indoor, requestedDate)
   const outdoorDay = view === 'week' ? buienradarRange(outdoor, dateRange) : buienradarDay(outdoor, requestedDate)
 
-  const windowStart = localDayStart(rangeStart)
-  const windowEnd = Math.min(localDayStart(rangeEnd, 1), Math.floor(now / 60000) * 60000)
+  const windowStart = appDayStart(rangeStart)
+  const windowEnd = Math.min(appDayStart(rangeEnd, 1), now)
   const indoorCoverage = analyzeCoverage(timestampsOf(indoorDay), windowStart, windowEnd)
   const outdoorCoverage = analyzeCoverage(timestampsOf(outdoorDay), windowStart, windowEnd)
 
@@ -160,10 +160,10 @@ export function InsideOutsidePage() {
       <DataGapNote label="Outdoor" coverage={outdoorCoverage} />
 
       {!pending && indoorDay.length === 0 && outdoorDay.length === 0 ? (
-        <p className="empty">No indoor or outdoor rows for {view === 'week' ? `${rangeStart} – ${rangeEnd}` : requestedDate}.</p>
+        <p className="empty">No indoor or outdoor rows for {view === 'week' ? `${formatSlashDate(rangeStart)} – ${formatSlashDate(rangeEnd)}` : formatSlashDate(requestedDate)}.</p>
       ) : null}
 
-      {latestIndoor || latestOutdoor ? (
+      {view === 'day' && requestedDate === todayLocal() && (latestIndoor || latestOutdoor) ? (
         <section className="card metrics">
           <p>
             <span>Indoor temp</span>

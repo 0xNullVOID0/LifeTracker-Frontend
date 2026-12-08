@@ -1,5 +1,5 @@
 import {Link} from 'react-router-dom'
-import {addDays, dateQuery, fromIsoDate, isoWeek, startOfWeek} from '../dates.ts'
+import {addDays, dateQuery, formatDayLabel, formatMonthDay, isoWeek, startOfWeek} from '../dates.ts'
 import type {GarminDay} from '../types/garmin.ts'
 
 type StoredWeeksProps = {
@@ -27,7 +27,7 @@ function groupWeeks(days: GarminDay[]): StoredWeek[] {
   const weeks = Array.from(byWeek, ([key, list]): StoredWeek => ({
     key,
     label: `Week ${isoWeek(key)}`,
-    rangeLabel: `${key.slice(5)}–${addDays(key, 6).slice(5)}`,
+    rangeLabel: `${formatMonthDay(key)}–${formatMonthDay(addDays(key, 6))}`,
     days: list.sort((a, b) => (a.date > b.date ? 1 : -1)),
   }))
   return weeks.sort((a, b) => (a.key < b.key ? 1 : -1))
@@ -54,7 +54,7 @@ export function StoredWeeks({days, selectedDate, onSelectDate, onSelectWeek}: St
                   className={day.date === selectedDate ? 'stored-day active' : 'stored-day'}
                 >
                   <button type="button" className="stored-day-date" onClick={() => onSelectDate(day.date)}>
-                    {fromIsoDate(day.date).toLocaleDateString(undefined, { weekday: 'short' })} {day.date.slice(5)}
+                    {formatDayLabel(day.date)}
                   </button>
                   {day.heartRate ? (
                     <Link className="stored-day-flag" title="Heart rate" to={`/heartrate${dateQuery(day.date)}`}>

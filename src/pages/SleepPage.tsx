@@ -8,7 +8,7 @@ import type {AwakeWindow, DailySleep, GarminDay} from '../types/garmin.ts'
 import {SleepStagesChart, SleepWeekChart} from '../charts/sleep.tsx'
 import {cacheKeys, cachedSlice, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
-import {fromIsoDate, formatSeconds, isoWeek} from '../dates.ts'
+import {fromIsoDate, formatSeconds, formatSlashDateUS, isoWeek} from '../dates.ts'
 import {publishGarminDays} from '../garminCache.ts'
 import {monthDates, sleepByDate, weekDates} from '../sleepMath.ts'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
@@ -22,7 +22,7 @@ import {GarminNav} from './NavBar.tsx'
 function formatTimestamp(value: string): string {
   const parsed = new Date(value)
   if (Number.isNaN(parsed.getTime())) return value
-  return parsed.toLocaleString(undefined, { hour12: false })
+  return parsed.toLocaleString(undefined, { hour12: false }).replace(',', '')
 }
 
 function formatTimeSpan(value: string): string {
@@ -185,7 +185,7 @@ export function SleepPage() {
               <section className="card metrics">
                 <p>
                   <span>Date</span>
-                  <strong>{data.date}</strong>
+                  <strong>{formatSlashDateUS(data.date)}</strong>
                 </p>
                 <p>
                   <span>Start (local)</span>

@@ -20,9 +20,10 @@ export function RoomClimateCharts({ measurements, multiDay = false }: { measurem
 
   return (
     <>
-      <ClimateSeries title="CO₂" data={data} dataKey="co2" unit=" ppm" stroke={colors.avgLine} colors={colors} scale="co2" multiDay={multiDay} />
+      <ClimateSeries title="CO₂" name="CO₂" data={data} dataKey="co2" unit=" ppm" stroke={colors.avgLine} colors={colors} scale="co2" multiDay={multiDay} />
       <ClimateSeries
         title="Temperature"
+        name="Temperature"
         data={data}
         dataKey="temperature"
         unit="°C"
@@ -33,6 +34,7 @@ export function RoomClimateCharts({ measurements, multiDay = false }: { measurem
       />
       <ClimateSeries
         title="Humidity"
+        name="Humidity"
         data={data}
         dataKey="humidity"
         unit="%"

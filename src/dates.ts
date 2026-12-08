@@ -92,6 +92,26 @@ export function formatMs(ms: number): string {
   return formatSeconds(Math.floor(ms / 1000))
 }
 
+// My preferred date notation of "2026/09/07" and "09/07/2026"
+export function formatSlashDate(iso: string): string {
+  const [year, month, day] = iso.split('-').map(Number)
+  return `${year}/${String(month).padStart(2, '0')}/${String(day).padStart(2, '0')}`
+}
+
+export function formatSlashDateUS(iso: string): string {
+  const [year, month, day] = iso.split('-').map(Number)
+  return `${String(month).padStart(2, '0')}/${String(day).padStart(2, '0')}/${year}`
+}
+
+// Compact "Sep 7" header form.
+export function formatMonthDay(iso: string): string {
+  return formatMonthDayDate(fromIsoDate(iso))
+}
+
+export function formatMonthDayDate(date: Date): string {
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: appTimeZone })
+}
+
 // "Mon Nov 30" with no locale commas; toLocaleDateString inserts commas like
 // "Mon, Nov 30" in some locales. Canonical implementation here so both pages
 // and gap notices share one date label format.

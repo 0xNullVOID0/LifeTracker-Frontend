@@ -14,7 +14,7 @@ import {useAuth} from '../auth/AuthProvider.tsx'
 import {RoomClimateCharts} from '../charts/roomClimate.tsx'
 import {cacheKeys, dropCache, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
-import {addDays, localDayStart, todayLocal} from '../dates.ts'
+import {addDays, appDayStart, formatSlashDate, todayLocal} from '../dates.ts'
 import {analyzeCoverage, coveragePercent, timestampsOf} from '../gaps.ts'
 import type {RoomClimateMeasurement} from '../types/climate.ts'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
@@ -50,7 +50,7 @@ export function ClimatePage() {
     async ({ mode, isCurrent }) => {
       if (needsAzure && !azureToken) return
       const load = () => view === 'week'
-        ? fetchRoomClimateRange(new Date(localDayStart(rangeStart)).toISOString(), new Date(localDayStart(rangeEnd, 1) - 1).toISOString(), source)
+        ? fetchRoomClimateRange(new Date(appDayStart(rangeStart)).toISOString(), new Date(appDayStart(rangeEnd, 1) - 1).toISOString(), source)
         : fetchRoomClimateDay(requestedDate, source)
       try {
         const result = await loadCache(cacheKey, load, {
@@ -78,8 +78,8 @@ export function ClimatePage() {
   )
 
   const dayRows = rows ?? emptyClimate
-  const windowStart = localDayStart(rangeStart)
-  const windowEnd = Math.min(localDayStart(rangeEnd, 1), Math.floor(now / 60000) * 60000)
+  const windowStart = appDayStart(rangeStart)
+  const windowEnd = Math.min(appDayStart(rangeEnd, 1), now)
   const coverage = analyzeCoverage(timestampsOf(dayRows), windowStart, windowEnd)
 
   return (
@@ -124,7 +124,7 @@ export function ClimatePage() {
           <DataGapNote label="Room climate" coverage={coverage} />
 
           {!pending && dayRows.length === 0 ? (
-            <p className="empty">No room climate rows for {view === 'week' ? `${rangeStart} – ${rangeEnd}` : requestedDate}.</p>
+             <p className="empty">No room climate rows for {view === 'week' ? `${formatSlashDate(rangeStart)} – ${formatSlashDate(rangeEnd)}` : formatSlashDate(requestedDate)}.</p>
           ) : null}
 
           {dayRows.length > 0 ? (

@@ -18,6 +18,10 @@ export function DayGapNote({
 }) {
   const { missing, considered } = missingDates(dates, has)
   if (missing.length === 0) return null
+
+  // Only show note on partial gaps, the existing "No data for this period" covers empty periods
+  if (considered > 0 && missing.length === considered) return null
+  
   const preview = missing.slice(0, 5).map(shortDay).join(', ')
   const more = missing.length > 5 ? ` +${missing.length - 5} more` : ''
   return (

@@ -7,6 +7,7 @@ type NumericPoint = { t: number } & Record<string, number | null>
 
 export function ClimateSeries({
   title,
+  name,
   data,
   dataKey,
   unit,
@@ -16,6 +17,7 @@ export function ClimateSeries({
   multiDay = false,
 }: {
   title: string
+  name: string
   data: NumericPoint[]
   dataKey: string
   unit: string
@@ -63,6 +65,7 @@ export function ClimateSeries({
             />
             <Line
               type="linear"
+              name={name}
               dataKey={dataKey}
               stroke={stroke}
               dot={false}
