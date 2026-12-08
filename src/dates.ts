@@ -43,8 +43,7 @@ export function addMonths(iso: string, months: number): string {
   return toIsoDate(next)
 }
 
-// Local midnight of an ISO date (optionally shifted by days), as a UTC instant
-// Used to build start/end range queries whose boundaries are calendar days in the app time zone, not UTC days
+// Browser-local midnight of an ISO date (optionally shifted by calendar days), as a UTC instant.
 export function localDayStart(iso: string, add = 0): number {
   const date = fromIsoDate(iso)
   date.setDate(date.getDate() + add)
@@ -93,7 +92,42 @@ export function formatMs(ms: number): string {
   return formatSeconds(Math.floor(ms / 1000))
 }
 
+// "Mon Nov 30" with no locale commas; toLocaleDateString inserts commas like
+// "Mon, Nov 30" in some locales. Canonical implementation here so both pages
+// and gap notices share one date label format.
+export function formatDayLabel(iso: string): string {
+  const date = fromIsoDate(iso)
+  const parts = new Intl.DateTimeFormat(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    timeZone: appTimeZone,
+  }).formatToParts(date)
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((entry) => entry.type === type)?.value ?? ''
+  return `${part('weekday')} ${part('month')} ${part('day')}`
+}
+
 export const appTimeZone = 'Europe/Amsterdam'
+const appOffset = new Intl.DateTimeFormat('en', { timeZone: appTimeZone, timeZoneName: 'longOffset' })
+const appDate = new Intl.DateTimeFormat('en-CA', { timeZone: appTimeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+
+export function appDayStart(iso: string, add = 0): number {
+  const day = new Date(`${iso}T00:00:00Z`)
+  day.setUTCDate(day.getUTCDate() + add)
+  const midnight = day.getTime()
+  if (!Number.isFinite(midnight)) return midnight
+
+  const offsetAt = (instant: number) => {
+    const offset = appOffset.formatToParts(instant).find((part) => part.type === 'timeZoneName')?.value
+    const match = /^GMT([+-])(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(offset ?? '')
+    if (!match) return 0
+    const seconds = Number(match[2]) * 3600 + Number(match[3]) * 60 + Number(match[4] ?? 0)
+    return (match[1] === '-' ? -1 : 1) * seconds * 1000
+  }
+
+  // Resolve the offset at Amsterdam midnight, not at midnight UTC.
+  return midnight - offsetAt(midnight - offsetAt(midnight))
+}
 
 export function formatTimeInZone(value: Date | number, timeZone = appTimeZone): string {
   return new Date(value).toLocaleTimeString(undefined, {
@@ -105,6 +139,7 @@ export function formatTimeInZone(value: Date | number, timeZone = appTimeZone): 
 }
 
 export function toIsoDateInZone(value: Date, timeZone = appTimeZone): string {
+  if (timeZone === appTimeZone) return appDate.format(value)
   return new Intl.DateTimeFormat('en-CA', {
     timeZone,
     year: 'numeric',

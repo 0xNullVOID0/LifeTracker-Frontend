@@ -1,4 +1,4 @@
-import {appTimeZone, todayLocal} from './dates.ts'
+import {appTimeZone, formatDayLabel, toIsoDate, todayLocal} from './dates.ts'
 
 const MIN_GAP_MS = 10 * 60 * 1000
 
@@ -64,19 +64,6 @@ export function coveragePercent(coverage: DataCoverage): number {
   return Math.round(coverage.fraction * 100)
 }
 
-// "Mon Nov 30" weekday, month, day in that order with no locale commas, toLocaleDateString inserts commas like "Mon, Nov 30" in some locales
-export function formatDayLabel(value: Date | number): string {
-  const date = value instanceof Date ? value : new Date(value)
-  const parts = new Intl.DateTimeFormat(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    timeZone: appTimeZone,
-  }).formatToParts(date)
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((entry) => entry.type === type)?.value ?? ''
-  return `${part('weekday')} ${part('month')} ${part('day')}`
-}
-
 export function formatGapStamp(ms: number): string {
   const date = new Date(ms)
   const time = new Intl.DateTimeFormat(undefined, {
@@ -85,7 +72,7 @@ export function formatGapStamp(ms: number): string {
     hour12: false,
     timeZone: appTimeZone,
   }).format(date)
-  return `${formatDayLabel(date)} ${time}`
+  return `${formatDayLabel(toIsoDate(date))} ${time}`
 }
 
 // Per-day counterpart of analyzeCoverage for summary data (Garmin sleep,

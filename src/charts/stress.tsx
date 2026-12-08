@@ -1,0 +1,54 @@
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import {memoOne} from '../dataCache.ts'
+import type {GarminDay} from '../types/garmin.ts'
+import {useChartColors} from './theme.ts'
+import {formatTickDate} from './timeAxis.ts'
+
+export function StressTrendChart({ days }: { days: GarminDay[] }) {
+  const colors = useChartColors()
+  const data = memoOne(days, () =>
+    days
+      .flatMap((day) =>
+        day.stress ? [{ date: day.date, average: day.stress.average, max: day.stress.max }] : [],
+      )
+      .sort((a, b) => a.date.localeCompare(b.date)),
+  )
+
+  if (data.length === 0) return null
+
+  return (
+    <section className="card chart-card">
+      <h2>Stress trend</h2>
+      <p className="chart-legend">
+        <span className="swatch stress-avg" /> Average
+        <span className="swatch stress-max" /> Max
+      </p>
+      <div className="chart">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+            <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" />
+            <XAxis dataKey="date" tickFormatter={formatTickDate} stroke={colors.text} tick={{ fill: colors.text, fontSize: 12 }} />
+            <YAxis
+              domain={[(min: number) => Math.max(0, Math.floor(min - 4)), (max: number) => Math.ceil(max + 4)]}
+              allowDecimals={false}
+              stroke={colors.text}
+              tick={{ fill: colors.text, fontSize: 12 }}
+              width={40}
+            />
+            <Tooltip />
+            <Line type="monotone" dataKey="average" stroke={colors.line} dot={{ r: 3 }} strokeWidth={2} />
+            <Line type="monotone" dataKey="max" stroke={colors.awake} dot={{ r: 3 }} strokeWidth={1.5} />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+    </section>
+  )
+}

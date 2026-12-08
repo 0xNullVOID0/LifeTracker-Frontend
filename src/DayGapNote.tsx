@@ -1,8 +1,8 @@
-import {fromIsoDate} from './dates.ts'
-import {formatDayLabel, missingDates} from './gaps.ts'
+import {formatDayLabel} from './dates.ts'
+import {missingDates} from './gaps.ts'
 
 function shortDay(iso: string): string {
-  return formatDayLabel(fromIsoDate(iso))
+  return formatDayLabel(iso)
 }
 
 // Missing day notice for per-day summary charts (Garmin sleep, heart rate, stress)

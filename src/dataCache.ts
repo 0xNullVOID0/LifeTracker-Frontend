@@ -13,7 +13,6 @@ type Cooldown = {
 
 const slots = new Map<string, Slot<unknown>>()
 const slices = new Map<string, { source: object; value: unknown }>()
-const chartMemo = new WeakMap<object, WeakMap<object, unknown>>()
 const chartOne = new WeakMap<object, unknown>()
 const cooldowns = new Map<string, Cooldown>()
 const cooldownListeners = new Set<() => void>()
@@ -115,18 +114,6 @@ export function memoOne<T extends object, R>(source: T, compute: () => R): R {
   if (chartOne.has(source)) return chartOne.get(source) as R
   const value = compute()
   chartOne.set(source, value)
-  return value
-}
-
-export function memoTwo<A extends object, B extends object, R>(a: A, b: B, compute: () => R): R {
-  let inner = chartMemo.get(a)
-  if (!inner) {
-    inner = new WeakMap()
-    chartMemo.set(a, inner)
-  }
-  if (inner.has(b)) return inner.get(b) as R
-  const value = compute()
-  inner.set(b, value)
   return value
 }
 
