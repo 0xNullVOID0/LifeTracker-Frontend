@@ -544,7 +544,7 @@ button.ghost {
 
 .samples {
   overflow: auto;
-  max-height: 24rem;
+  max-height: 14rem;
 }
 
 .samples table {

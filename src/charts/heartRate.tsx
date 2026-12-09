@@ -13,7 +13,7 @@ import {toIsoDate} from '../dates.ts'
 import type {GarminDay, HeartRateSample} from '../types/garmin.ts'
 import {breakLineGaps} from './series.ts'
 import {useChartColors} from './theme.ts'
-import {formatDayStamp, formatDayTime, formatTickDate, formatTickTime, localDayTicks} from './timeAxis.ts'
+import {formatDayStamp, formatDayTime, formatTickTime, localDayTicks} from './timeAxis.ts'
 
 const averageWindowMs = 40 * 60 * 1000
 
@@ -160,13 +160,17 @@ export function HeartRateChart({
                 if (!active || !payload?.[0]) return null
                 const row = payload[0].payload as { sleeping?: boolean; bpm?: number | null; avg?: number | null }
                 if (row.bpm == null && row.avg == null) return null
-                const stamp = formatDayTime(Number(label))
+                const t = Number(label)
+
+                // Match the shaded sleep bands rather than the sparse per sample so the "sleep" tooltip works for the whole sleep range on chart
+                const inSleep = row.sleeping || bands.some((band) => t >= band.start && t <= band.end)
+                const stamp = formatDayTime(t)
                 return (
                   <div className="chart-tooltip">
                     <div>{stamp}</div>
                     {row.bpm != null ? (
                       <div>
-                        {row.bpm} BPM{row.sleeping ? ' · sleep' : ''}
+                        {row.bpm} BPM{inSleep ? ' · sleep' : ''}
                       </div>
                     ) : null}
                     {row.avg != null ? <div>Avg {row.avg}</div> : null}
@@ -216,7 +220,12 @@ export function HeartRateTrendChart({ days, title = 'Heart rate trend' }: { days
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" />
-            <XAxis dataKey="date" tickFormatter={formatTickDate} stroke={colors.text} tick={{ fill: colors.text, fontSize: 12 }} />
+            <XAxis
+              dataKey="date"
+              tickFormatter={(value) => String(value).slice(5).replace('-', '/')}
+              stroke={colors.text}
+              tick={{ fill: colors.text, fontSize: 12 }}
+            />
             <YAxis
               domain={[(min: number) => Math.max(0, Math.floor(min - 4)), (max: number) => Math.ceil(max + 4)]}
               allowDecimals={false}

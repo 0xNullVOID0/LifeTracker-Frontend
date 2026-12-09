@@ -17,11 +17,13 @@ export function SleepWeekChart({
   selected,
   onSelect,
   title = 'Sleep week',
+  monthView = false,
 }: {
   nights: { date: string; sleep: DailySleep | null }[]
   selected?: string
   onSelect: (date: string) => void
   title?: string
+  monthView?: boolean
 }) {
   const colors = useChartColors()
   const data = memoOne(nights, () =>
@@ -67,7 +69,7 @@ export function SleepWeekChart({
             <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" />
             <XAxis
               dataKey="date"
-              tickFormatter={(value) => formatDayLabel(value)}
+              tickFormatter={(value) => (monthView ? String(value).slice(5).replace('-', '/') : formatDayLabel(value))}
               stroke={colors.text}
               tick={{ fill: colors.text, fontSize: 12 }}
             />
@@ -79,7 +81,7 @@ export function SleepWeekChart({
                 const total = Number(payload[0]?.payload?.total ?? 0)
                 return (
                   <div style={{ background: '#fff', border: '1px solid #ccc', borderRadius: 3, padding: 10, fontSize: 12, color: '#545454' }}>
-                    <div>{String(label)}</div>
+                    <div>{formatDayLabel(String(label))}</div>
                     {payload.map((entry) => (
                       <div key={String(entry.dataKey)} style={{ color: entry.color }}>
                         {String(entry.name)} : {Number(entry.value ?? 0).toFixed(1)}h

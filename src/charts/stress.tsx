@@ -10,7 +10,6 @@ import {
 import {memoOne} from '../dataCache.ts'
 import type {GarminDay} from '../types/garmin.ts'
 import {useChartColors} from './theme.ts'
-import {formatTickDate} from './timeAxis.ts'
 
 export function StressTrendChart({ days }: { days: GarminDay[] }) {
   const colors = useChartColors()
@@ -35,7 +34,12 @@ export function StressTrendChart({ days }: { days: GarminDay[] }) {
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" />
-            <XAxis dataKey="date" tickFormatter={formatTickDate} stroke={colors.text} tick={{ fill: colors.text, fontSize: 12 }} />
+            <XAxis
+              dataKey="date"
+              tickFormatter={(value) => String(value).slice(5).replace('-', '/')}
+              stroke={colors.text}
+              tick={{ fill: colors.text, fontSize: 12 }}
+            />
             <YAxis
               domain={[(min: number) => Math.max(0, Math.floor(min - 4)), (max: number) => Math.ceil(max + 4)]}
               allowDecimals={false}

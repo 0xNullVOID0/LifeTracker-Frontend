@@ -240,8 +240,6 @@ export function HomePage() {
         onSelectWeek={(weekStart) => selectStored('week', weekStart)}
       />
 
-      {range === 'day' && daySleep ? <SleepStagesChart sleep={daySleep} /> : null}
-
       <section className="card metrics">
         <p>
           <span>Sleep this {range}</span>
@@ -310,6 +308,8 @@ export function HomePage() {
         />
       ) : null}
 
+      {range === 'day' && daySleep ? <SleepStagesChart sleep={daySleep} /> : null}
+
       {range === 'month' ? (
         <HeartRateTrendChart days={heartRateTrendDays} title={heartTitle} />
       ) : null}
@@ -318,8 +318,8 @@ export function HomePage() {
         <SleepWeekChart
           title={sleepTitle}
           nights={overviewNights}
-          selected={requestedDate}
           onSelect={(iso) => navigate(`/sleep?date=${iso}`)}
+          monthView={range === 'month'}
         />
       ) : null}
     </main>

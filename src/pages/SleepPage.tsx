@@ -168,6 +168,7 @@ export function SleepPage() {
           selected={requestedDate}
           onSelect={requestDate}
           title={periodTitle}
+          monthView={range === 'month'}
         />
       ) : null}
 
@@ -232,7 +233,7 @@ export function SleepPage() {
               <p>
                 <span>Awake window</span>
                 <strong>
-                  {awake.priorSleepID} → {awake.subsequentSleepID}
+                  {formatSlashDateUS(awake.priorSleepID)} → {formatSlashDateUS(awake.subsequentSleepID)}
                 </strong>
               </p>
               <p>
