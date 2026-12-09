@@ -12,6 +12,10 @@ export class ApiError extends Error {
   }
 }
 
+export function isAbortError(reason: unknown): boolean {
+  return reason instanceof Error && reason.name === 'AbortError'
+}
+
 let onUnauthorized: (() => void) | undefined
 
 export function setUnauthorizedHandler(handler: (() => void) | undefined) {
@@ -60,7 +64,8 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   let response: Response
   try {
     response = await fetch(apiUrl(path), { ...init, headers })
-  } catch {
+  } catch (reason) {
+    if (isAbortError(reason)) throw reason
     throw new ApiError(
       0,
       'Cannot reach the API. Is LifeTracker running on http://127.0.0.1:5071?',

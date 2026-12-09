@@ -32,9 +32,9 @@ export type BackfillResult = {
   error: string | null
 }
 
-export function syncGarminRange(start: string, end: string): Promise<BackfillResult | null> {
+export function syncGarminRange(start: string, end: string, signal?: AbortSignal): Promise<BackfillResult | null> {
   return apiFetch<BackfillResult>(
     `/api/garmin/sync/range?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`,
-    {method: 'POST'},
+    {method: 'POST', signal},
   )
 }

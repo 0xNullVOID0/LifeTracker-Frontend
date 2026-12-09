@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from 'react'
 import {DayPicker, type DateRange} from 'react-day-picker'
-import {ApiError} from './api/client.ts'
+import {ApiError, isAbortError} from './api/client.ts'
 import {syncGarminRange, type BackfillResult} from './api/garmin.ts'
 import {fromIsoDate, toIsoDate, todayLocal} from './dates.ts'
 
@@ -26,6 +26,8 @@ export function SyncPopout({initialDate, onSynced, demo = false}: SyncPopoutProp
   const [elapsed, setElapsed] = useState(0)
   const [result, setResult] = useState<BackfillResult | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [cancelled, setCancelled] = useState(false)
+  const abortRef = useRef<AbortController | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -57,19 +59,34 @@ export function SyncPopout({initialDate, onSynced, demo = false}: SyncPopoutProp
 
   async function runSync() {
     if (demo || !range.from || !range.to || !valid || pending) return
+    const controller = new AbortController()
+    abortRef.current = controller
     setPending(true)
     setElapsed(0)
     setError(null)
     setResult(null)
+    setCancelled(false)
     try {
-      const value = await syncGarminRange(toIsoDate(range.from), toIsoDate(range.to))
+      const value = await syncGarminRange(toIsoDate(range.from), toIsoDate(range.to), controller.signal)
       setResult(value)
       onSynced()
     } catch (reason) {
-      setError(reason instanceof ApiError ? reason.message : 'Sync failed')
+      if (isAbortError(reason)) {
+        // Server stops at the next day boundary once the request is dropped
+        // Days already written stay in the DB, so refresh the view to show them
+        setCancelled(true)
+        onSynced()
+      } else {
+        setError(reason instanceof ApiError ? reason.message : 'Sync failed')
+      }
     } finally {
+      abortRef.current = null
       setPending(false)
     }
+  }
+
+  function cancelSync() {
+    abortRef.current?.abort()
   }
 
   return (
@@ -129,8 +146,12 @@ export function SyncPopout({initialDate, onSynced, demo = false}: SyncPopoutProp
                 <span>Syncing {spanDays} days…</span>
                 <span className="sync-progress-elapsed">{elapsed}s</span>
               </div>
+              <button type="button" className="ghost" onClick={cancelSync}>
+                Cancel
+              </button>
             </div>
           ) : null}
+          {cancelled ? <p className="sync-result">Sync cancelled.</p> : null}
           {result ? (
             <p className="sync-result">
               {result.synced} {result.synced === 1 ? 'day' : 'days'} synced · {result.empty} empty
