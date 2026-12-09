@@ -1,5 +1,5 @@
 import {Link} from 'react-router-dom'
-import {addDays, dateQuery, formatDayLabel, formatMonthDay, isoWeek, startOfWeek} from '../dates.ts'
+import {addDays, dateQuery, formatDayLabel, formatMonthDay, fromIsoDate, isoWeek, startOfWeek} from '../dates.ts'
 import type {GarminDay} from '../types/garmin.ts'
 
 type StoredWeeksProps = {
@@ -16,6 +16,14 @@ type StoredWeek = {
   days: GarminDay[]
 }
 
+// Show months properly without repeating if same month like "Sep 7–13" "Aug 31–Sep 6"
+function formatWeekRange(startIso: string, endIso: string): string {
+  if (startIso.slice(0, 7) === endIso.slice(0, 7)) {
+    return `${formatMonthDay(startIso)}–${fromIsoDate(endIso).getDate()}`
+  }
+  return `${formatMonthDay(startIso)}–${formatMonthDay(endIso)}`
+}
+
 function groupWeeks(days: GarminDay[]): StoredWeek[] {
   const byWeek = new Map<string, GarminDay[]>()
   for (const day of days) {
@@ -27,7 +35,7 @@ function groupWeeks(days: GarminDay[]): StoredWeek[] {
   const weeks = Array.from(byWeek, ([key, list]): StoredWeek => ({
     key,
     label: `Week ${isoWeek(key)}`,
-    rangeLabel: `${formatMonthDay(key)}–${formatMonthDay(addDays(key, 6))}`,
+    rangeLabel: formatWeekRange(key, addDays(key, 6)),
     days: list.sort((a, b) => (a.date > b.date ? 1 : -1)),
   }))
   return weeks.sort((a, b) => (a.key < b.key ? 1 : -1))
@@ -45,7 +53,7 @@ export function StoredWeeks({days, selectedDate, onSelectDate, onSelectWeek}: St
         {weeks.map((week) => (
           <div key={week.key} className={week.key === selectedWeek ? 'stored-week active' : 'stored-week'}>
             <button type="button" className="link" onClick={() => onSelectWeek(week.key)}>
-              {week.label} · {week.rangeLabel} · {week.days.length} {week.days.length === 1 ? 'day' : 'days'}
+              {week.label} · {week.rangeLabel} · {week.days.length} of 7 days
             </button>
             <div className="stored-days">
               {week.days.map((day) => (

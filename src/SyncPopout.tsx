@@ -94,8 +94,8 @@ export function SyncPopout({initialDate, onSynced, demo = false}: SyncPopoutProp
             <button type="button" className="ghost" onClick={() => setRange(presetRange(7))}>
               Last 7 days
             </button>
-            <button type="button" className="ghost" onClick={() => setRange(presetRange(30))}>
-              Last 30 days
+            <button type="button" className="ghost" onClick={() => setRange(presetRange(31))}>
+              Last 31 days
             </button>
           </div>
           <DayPicker
