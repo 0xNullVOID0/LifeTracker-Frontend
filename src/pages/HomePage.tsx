@@ -46,7 +46,12 @@ function sleepWindowFromSleep(sleep: DailySleep): SleepWindow | null {
 export function HomePage() {
   const { logout } = useAuth()
   const { date, requestedDate, onSubmit, requestDate } = useRequestedDate()
-  const { demo } = useEnv()
+  const { demo, environment, ready: envReady } = useEnv()
+
+  // Live Garmin syncing is only allowed against a Development backend
+  // staging and production (and any other environment) disable the Sync range button
+  const syncDisabledReason = !envReady ? 'Checking environment…' : environment === 'Development'
+      ? null : `Syncing is only available in Development (this is ${environment})`
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [range, setRange, stepDate] = useRange('week')
@@ -207,7 +212,12 @@ export function HomePage() {
         <div className="toolbar-actions">
           <TodayButton date={requestedDate} onToday={requestDate} />
           <UpdateNowButton onClick={updateNow} pending={activityLoading} cooldownMs={cooldownMs} />
-          <SyncPopout initialDate={requestedDate} onSynced={() => {void refreshGarminDays()}} demo={demo} />
+          <SyncPopout
+            initialDate={requestedDate}
+            onSynced={() => {void refreshGarminDays()}}
+            demo={demo}
+            syncDisabledReason={syncDisabledReason}
+          />
         </div>
         <RangeToggle value={range} onChange={setRange} />
       </form>

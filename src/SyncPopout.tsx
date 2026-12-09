@@ -8,6 +8,7 @@ type SyncPopoutProps = {
   initialDate: string
   onSynced: () => void
   demo?: boolean
+  syncDisabledReason?: string | null
 }
 
 function presetRange(days: number): DateRange {
@@ -18,7 +19,8 @@ function presetRange(days: number): DateRange {
   }
 }
 
-export function SyncPopout({initialDate, onSynced, demo = false}: SyncPopoutProps) {
+export function SyncPopout({initialDate, onSynced, demo = false, syncDisabledReason = null}: SyncPopoutProps) {
+  const syncBlocked = demo || Boolean(syncDisabledReason)
   const [open, setOpen] = useState(false)
   const [range, setRange] = useState<DateRange>(() => presetRange(14))
   const [month, setMonth] = useState<Date>(() => fromIsoDate(initialDate))
@@ -58,7 +60,7 @@ export function SyncPopout({initialDate, onSynced, demo = false}: SyncPopoutProp
   const valid = spanDays != null && spanDays <= 31
 
   async function runSync() {
-    if (demo || !range.from || !range.to || !valid || pending) return
+    if (syncBlocked || !range.from || !range.to || !valid || pending) return
     const controller = new AbortController()
     abortRef.current = controller
     setPending(true)
@@ -134,9 +136,16 @@ export function SyncPopout({initialDate, onSynced, demo = false}: SyncPopoutProp
           {spanDays != null && spanDays > 31 ? (
             <p className="awake-notice">Ranges are limited to 31 days.</p>
           ) : null}
-          <button type="button" className="sync-run" onClick={() => void runSync()} disabled={!valid || pending}>
-            {pending ? 'Syncing…' : 'Sync range'}
-          </button>
+          <span className="sync-run-wrap" title={syncDisabledReason ?? (demo ? 'Syncing is disabled in demo mode' : undefined)}>
+            <button
+              type="button"
+              className="sync-run"
+              onClick={() => void runSync()}
+              disabled={syncBlocked || !valid || pending}
+            >
+              {pending ? 'Syncing…' : 'Sync range'}
+            </button>
+          </span>
           {pending ? (
             <div className="sync-progress">
               <div className="sync-progress-track">

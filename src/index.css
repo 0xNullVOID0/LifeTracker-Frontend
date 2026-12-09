@@ -375,6 +375,11 @@ button.ghost {
   align-self: flex-start;
 }
 
+.sync-run-wrap {
+  display: inline-block;
+  align-self: flex-start;
+}
+
 .sync-result {
   margin: 0;
   font-size: 0.85rem;

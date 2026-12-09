@@ -2,6 +2,7 @@ import {useEffect, useState} from 'react'
 import {getEnv, type AppEnv} from './api/env.ts'
 
 type EnvState = {
+  environment: string
   demo: boolean
   ready: boolean
 }
@@ -25,5 +26,5 @@ export function useEnv(): EnvState {
     }
   }, [])
 
-  return { demo: env?.demo ?? false, ready: env !== null }
+  return { environment: env?.environment ?? 'Unknown', demo: env?.demo ?? false, ready: env !== null }
 }

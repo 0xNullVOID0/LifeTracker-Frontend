@@ -7,10 +7,17 @@ export type AppEnv = {
 
 let cached: Promise<AppEnv> | null = null
 
-// Fetched once per page load; the environment does not change at runtime.
+// Fetched once per page load on success. A failure is not cached, so the next
+// caller retries instead of being stuck with a bad answer for the session.
 export function getEnv(): Promise<AppEnv> {
   cached ??= apiFetch<AppEnv>('/api/env').then(
-    (value) => value ?? { environment: 'Unknown', demo: false },
+    (value) => {
+      if (!value) throw new Error('Empty /api/env response')
+      return value
+    },
   )
-  return cached
+  return cached.catch((reason: unknown) => {
+    cached = null
+    throw reason
+  })
 }
