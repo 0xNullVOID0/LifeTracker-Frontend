@@ -1212,7 +1212,8 @@ details.home-day-section:not(.stored-weeks-panel) {
   cursor: pointer;
 }
 
-.home-day-content .chart:not(.sleep-stages-plot) {
+.home-day-content .chart:not(.sleep-stages-plot),
+[data-range='month'] .home-day-content .sleep-stages-plot {
   width: calc(100% + 1.5rem);
   margin-inline: -0.75rem;
 }

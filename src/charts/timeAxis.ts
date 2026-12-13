@@ -1,4 +1,39 @@
-import {appDayStart, appTimeZone, formatDayLabel, formatTimeInZone, toIsoDateInZone} from '../dates.ts'
+import {createContext, useContext} from 'react'
+import {appDayStart, appTimeZone, formatDayLabel, formatNumericDate, formatTimeInZone, toIsoDateInZone} from '../dates.ts'
+import {useDateSeparator} from '../dateFormat.ts'
+
+export const MonthChartDates = createContext<readonly string[] | undefined>(undefined)
+
+export function chartDayCenter(date: string): number {
+  return (appDayStart(date) + appDayStart(date, 1)) / 2
+}
+
+export function useMonthChartAxis() {
+  const dates = useContext(MonthChartDates)
+  const separator = useDateSeparator()
+  if (!dates?.length) return undefined
+  return {
+    type: 'number' as const,
+    dataKey: 't',
+    domain: [appDayStart(dates[0]), appDayStart(dates[dates.length - 1], 1)] as [number, number],
+    allowDataOverflow: true,
+    ticks: dates.map((date) => appDayStart(date)),
+    tickFormatter: (value: number) => formatNumericDate(toIsoDateInZone(new Date(value)), separator, 'short'),
+  }
+}
+
+export function monthTrendRows<T extends {date: string}>(rows: T[], ticks?: number[]): (T | {date: string; t: number})[] {
+  if (!ticks) return rows
+  const byDate = new Map(rows.map((row) => [row.date, row]))
+  return ticks.map((start) => {
+    const date = toIsoDateInZone(new Date(start))
+    return {...byDate.get(date), date, t: chartDayCenter(date)}
+  })
+}
+
+export function monthChartMargin(hasRightAxis = false) {
+  return {top: 8, right: hasRightAxis ? 8 : 52, left: 0, bottom: 0}
+}
 
 export function formatTickTime(value: number): string {
   return new Date(value).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false })

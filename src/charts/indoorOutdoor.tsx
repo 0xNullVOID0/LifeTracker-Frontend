@@ -5,7 +5,7 @@ import type {RoomClimateMeasurement} from '../types/climate.ts'
 import {buildCompareData, type ComparePoint} from './compareData.ts'
 import {axisTicks, formatClimateTick, niceStep, snapDomain} from './scales.ts'
 import {useChartColors} from './theme.ts'
-import {sensorTimeAxis} from './timeAxis.ts'
+import {monthChartMargin, sensorTimeAxis, useMonthChartAxis} from './timeAxis.ts'
 
 export function IndoorOutdoorCharts({
   indoor,
@@ -62,6 +62,7 @@ function CompareSeries({
   colors: ReturnType<typeof useChartColors>
   multiDay?: boolean
 }) {
+  const monthAxis = useMonthChartAxis()
   const values = data.flatMap((row) => [row[indoorKey], row[outdoorKey]]).filter((value): value is number => value != null)
   if (values.length === 0) return null
   const span = Math.max(...values) - Math.min(...values)
@@ -79,7 +80,7 @@ function CompareSeries({
       </p>
       <div className="chart">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <LineChart data={data} margin={monthAxis ? monthChartMargin() : { top: 8, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" />
             <XAxis
               dataKey="t"
@@ -87,6 +88,7 @@ function CompareSeries({
               domain={['dataMin', 'dataMax']}
               tickFormatter={tickFormatter}
               ticks={dayTicks}
+              {...monthAxis}
               stroke={colors.text}
               tick={{ fill: colors.text, fontSize: 12 }}
             />

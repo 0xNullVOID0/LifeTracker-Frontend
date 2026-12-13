@@ -1,6 +1,6 @@
 import {CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis} from 'recharts'
 import type {useChartColors} from './theme.ts'
-import {sensorTimeAxis} from './timeAxis.ts'
+import {monthChartMargin, sensorTimeAxis, useMonthChartAxis} from './timeAxis.ts'
 import {axisTicks, formatClimateTick, niceStep, snapDomain} from './scales.ts'
 
 type NumericPoint = { t: number } & Record<string, number | null>
@@ -26,6 +26,7 @@ export function ClimateSeries({
   scale: 'co2' | 'decimal'
   multiDay?: boolean
 }) {
+  const monthAxis = useMonthChartAxis()
   const values = data.map((row) => row[dataKey]).filter((value): value is number => value != null)
   if (values.length === 0) return null
   const span = Math.max(...values) - Math.min(...values)
@@ -39,7 +40,7 @@ export function ClimateSeries({
       <h2>{title}</h2>
       <div className="chart">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <LineChart data={data} margin={monthAxis ? monthChartMargin() : { top: 8, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" />
             <XAxis
               dataKey="t"
@@ -47,6 +48,7 @@ export function ClimateSeries({
               domain={['dataMin', 'dataMax']}
               tickFormatter={tickFormatter}
               ticks={dayTicks}
+              {...monthAxis}
               stroke={colors.text}
               tick={{ fill: colors.text, fontSize: 12 }}
             />
@@ -57,7 +59,7 @@ export function ClimateSeries({
               tickFormatter={(value) => formatClimateTick(Number(value), scale)}
               stroke={colors.text}
               tick={{ fill: colors.text, fontSize: 12 }}
-              width={scale === 'co2' ? 40 : 44}
+              width={monthAxis || scale !== 'co2' ? 44 : 40}
             />
             <Tooltip
               labelFormatter={(value) => labelFormatter(Number(value))}

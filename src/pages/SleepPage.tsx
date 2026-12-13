@@ -7,13 +7,13 @@ import {ErrorNote} from '../ErrorNote.tsx'
 import type {AwakeWindow, DailySleep, GarminDay} from '../types/garmin.ts'
 import {HrvChart} from '../charts/hrv.tsx'
 import {SleepStagesChart, SleepWeekChart} from '../charts/sleep.tsx'
-import {formatDayTime} from '../charts/timeAxis.ts'
+import {formatDayTime, MonthChartDates} from '../charts/timeAxis.ts'
 import {cacheKeys, cachedSlice, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
 import {fromIsoDate, formatLocalTimestamp, formatNumericDate, formatSeconds, isoWeek} from '../dates.ts'
 import {useDateSeparator} from '../dateFormat.ts'
 import {publishGarminDays} from '../garminCache.ts'
-import {monthDates, sleepByDate, sleepWindowInUtc, weekDates} from '../sleepMath.ts'
+import {monthDates, sleepByDate, weekDates} from '../sleepMath.ts'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
 import {RangeToggle} from '../RangeToggle.tsx'
 import {useDateState} from '../useDateState.ts'
@@ -170,7 +170,7 @@ export function SleepPage() {
       />
 
       {range !== 'day' ? (
-        <>
+        <MonthChartDates value={range === 'month' ? periodNights.map((night) => night.date) : undefined}>
           <SleepWeekChart
             nights={periodNights}
             selected={requestedDate}
@@ -179,7 +179,7 @@ export function SleepPage() {
             monthView={range === 'month'}
           />
           {hasCache(cacheKeys.garminDays) ? <HrvChart samples={periodHrvSamples} multiDay title="Overnight HRV" /> : null}
-        </>
+        </MonthChartDates>
       ) : null}
 
       {range === 'day' ? (
@@ -254,7 +254,7 @@ export function SleepPage() {
 
           {dayHrv ? (
             <>
-              <HrvChart samples={dayHrv.samples} sleepWindows={sleepWindowInUtc(data)} title="Overnight HRV" />
+              <HrvChart samples={dayHrv.samples} title="Overnight HRV" />
               {dayHrv.samples.length > 0 ? (
                 <details className="card samples">
                   <summary>HRV readings ({dayHrv.samples.length})</summary>

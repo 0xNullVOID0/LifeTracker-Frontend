@@ -16,6 +16,7 @@ import {publishGarminDays} from '../garminCache.ts'
 import {monthDates, sleepByDate, weekDates} from '../sleepMath.ts'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
 import {RangeToggle} from '../RangeToggle.tsx'
+import {MonthChartDates} from '../charts/timeAxis.ts'
 import {useDateState} from '../useDateState.ts'
 import {liveSlowMs, useLiveRefresh} from '../useLiveRefresh.ts'
 import {useRange} from '../useRange.ts'
@@ -263,7 +264,9 @@ export function HeartRatePage() {
       ) : range === 'week' ? (
         <HeartRateChart samples={heartSamples} sleepWindows={periodSleepWindows} multiDay title={heartTitle} />
       ) : (
-        <HeartRateTrendChart days={periodTrendDays} title={heartTitle} />
+        <MonthChartDates value={heartDates}>
+          <HeartRateTrendChart days={periodTrendDays} title={heartTitle} />
+        </MonthChartDates>
       )}
     </main>
   )

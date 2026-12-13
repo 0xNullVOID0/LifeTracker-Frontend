@@ -14,7 +14,7 @@ import {useDateSeparator} from '../dateFormat.ts'
 import type {GarminDay, HeartRateSample} from '../types/garmin.ts'
 import {breakLineGaps} from './series.ts'
 import {useChartColors} from './theme.ts'
-import {formatDayStamp, formatDayTime, formatTickTime, localDayTicks} from './timeAxis.ts'
+import {formatDayStamp, formatDayTime, formatTickTime, localDayTicks, monthChartMargin, monthTrendRows, useMonthChartAxis} from './timeAxis.ts'
 
 const averageWindowMs = 40 * 60 * 1000
 
@@ -190,6 +190,7 @@ export function HeartRateChart({
 }
 
 export function HeartRateTrendChart({ days, title = 'Heart rate trend' }: { days: GarminDay[]; title?: string | null }) {
+  const monthAxis = useMonthChartAxis()
   const separator = useDateSeparator()
   const colors = useChartColors()
   const data = memoOne(days, () =>
@@ -221,11 +222,12 @@ export function HeartRateTrendChart({ days, title = 'Heart rate trend' }: { days
       </p>
       <div className="chart">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <LineChart data={monthTrendRows(data, monthAxis?.ticks)} margin={monthAxis ? monthChartMargin() : { top: 8, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" />
             <XAxis
               dataKey="date"
               tickFormatter={(value) => formatNumericDate(String(value), separator, 'short')}
+              {...monthAxis}
               stroke={colors.text}
               tick={{ fill: colors.text, fontSize: 12 }}
             />
@@ -234,9 +236,9 @@ export function HeartRateTrendChart({ days, title = 'Heart rate trend' }: { days
               allowDecimals={false}
               stroke={colors.text}
               tick={{ fill: colors.text, fontSize: 12 }}
-              width={40}
+              width={monthAxis ? 44 : 40}
             />
-            <Tooltip />
+            <Tooltip labelFormatter={monthAxis ? (value) => monthAxis.tickFormatter(Number(value)) : undefined} />
             <Line type="monotone" dataKey="resting" name="Resting" stroke={colors.line} dot={{ r: 3 }} strokeWidth={2} />
             <Line type="monotone" dataKey="min" name="Min" stroke={colors.deep} dot={{ r: 2 }} strokeWidth={1.5} />
             <Line type="monotone" dataKey="max" name="Max" stroke={colors.awake} dot={{ r: 2 }} strokeWidth={1.5} />

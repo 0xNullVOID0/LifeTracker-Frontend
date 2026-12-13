@@ -15,6 +15,8 @@ export function useChartColors() {
   return {
     text: dark ? '#b7b3be' : '#5c5666',
     line: dark ? '#d4c4ea' : '#3d2b56',
+    temperature: dark ? '#f97066' : '#b42318',
+    sunPower: dark ? '#f5b858' : '#9a5800',
     grid: dark ? '#2e303a' : '#e5e4e7',
     deep: dark ? '#7c6b9a' : '#3d2b56',
     light: dark ? '#b7a4d4' : '#6b5288',

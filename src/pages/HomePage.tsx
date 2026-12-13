@@ -27,7 +27,6 @@ import {
   recommendedTimes,
   sleepByDate,
   sleepStatsForDates,
-  sleepWindowInUtc,
   weekDates,
   AWAKE_CAP_SECONDS,
   AWAKE_INACCURATE_SECONDS,
@@ -40,6 +39,7 @@ import {useEnv} from '../useEnv.ts'
 import {GarminNav} from './NavBar.tsx'
 import {HomeClimate, HomeSection} from './HomeSections.tsx'
 import {StoredWeeks} from './StoredWeeks.tsx'
+import {MonthChartDates} from '../charts/timeAxis.ts'
 
 function sleepWindowFromSleep(sleep: DailySleep): SleepWindow | null {
   const start = new Date(sleep.startLocal).getTime()
@@ -213,7 +213,7 @@ export function HomePage() {
   }
 
   return (
-    <main className="page wide">
+    <main className="page wide" data-range={range}>
       <header className="topbar">
         <div>
           <h1>Home</h1>
@@ -312,6 +312,7 @@ export function HomePage() {
         </section>
       ) : null}
 
+      <MonthChartDates value={range === 'month' ? dates : undefined}>
       <HomeSection id="heartrate" title="Heart rate" date={requestedDate} range={range}
         summary={heartRateTrendDays.length ? [
           day?.heartRate?.restingRate != null ? `${day.heartRate.restingRate} bpm resting` : null,
@@ -336,8 +337,7 @@ export function HomePage() {
           <SleepWeekChart title="Sleep stages" nights={overviewNights}
             onSelect={(iso) => navigate(`/sleep?date=${iso}`)} monthView={range === 'month'} />
         ) : null}
-        {hrvSamples.length ? <HrvChart samples={hrvSamples} multiDay={range !== 'day'}
-          sleepWindows={sleepWindowInUtc(daySleep)} title="Overnight HRV" /> :
+        {hrvSamples.length ? <HrvChart samples={hrvSamples} multiDay={range !== 'day'} title="Overnight HRV" /> :
           hrvAverageDays.length ? <HrvTrendChart days={hrvAverageDays} title="Overnight HRV" /> : null}
       </HomeSection>
       <HomeClimate date={requestedDate} range={range} firstDate={dates[0]} lastDate={dates[dates.length - 1]} />
@@ -348,6 +348,7 @@ export function HomePage() {
           <p>Average: {day?.stress?.average ?? '—'} · Peak: {day?.stress?.max ?? '—'}</p>
         ) : <StressTrendChart days={stressDays} title={null} />}
       </HomeSection>
+      </MonthChartDates>
     </main>
   )
 }

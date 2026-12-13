@@ -10,8 +10,9 @@ import {
 import {memoOne} from '../dataCache.ts'
 import type {DailySleep} from '../types/garmin.ts'
 import {useChartColors} from './theme.ts'
-import {formatDayLabel, formatNumericDate} from '../dates.ts'
+import {formatDayLabel, formatNumericDate, toIsoDateInZone} from '../dates.ts'
 import {useDateSeparator} from '../dateFormat.ts'
+import {chartDayCenter, monthChartMargin, useMonthChartAxis} from './timeAxis.ts'
 
 function SleepStagesLegend({title, colors}: {title: string; colors: ReturnType<typeof useChartColors>}) {
   return (
@@ -38,11 +39,13 @@ export function SleepWeekChart({
   title?: string
   monthView?: boolean
 }) {
+  const monthAxis = useMonthChartAxis()
   const separator = useDateSeparator()
   const colors = useChartColors()
   const data = memoOne(nights, () =>
     nights.map((night) => ({
       date: night.date,
+      t: chartDayCenter(night.date),
       awake: (night.sleep?.awakeSleepSeconds ?? 0) / 3600,
       light: (night.sleep?.lightSleepSeconds ?? 0) / 3600,
       rem: (night.sleep?.remSleepSeconds ?? 0) / 3600,
@@ -68,22 +71,23 @@ export function SleepWeekChart({
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
             data={data}
-            margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+            margin={monthAxis ? monthChartMargin() : { top: 8, right: 8, left: 0, bottom: 0 }}
             onClick={(state, event) => {
-              const payload = state as { activeLabel?: string } | undefined
+              const payload = state as { activeLabel?: string | number } | undefined
               if (!payload?.activeLabel) return
               event.preventDefault()
-              onSelect(payload.activeLabel)
+              onSelect(monthAxis ? toIsoDateInZone(new Date(Number(payload.activeLabel))) : String(payload.activeLabel))
             }}
           >
             <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" />
             <XAxis
               dataKey="date"
               tickFormatter={(value) => (monthView ? formatNumericDate(String(value), separator, 'short') : formatDayLabel(value))}
+              {...monthAxis}
               stroke={colors.text}
               tick={{ fill: colors.text, fontSize: 12 }}
             />
-            <YAxis unit="h" stroke={colors.text} tick={{ fill: colors.text, fontSize: 12 }} width={36} />
+            <YAxis unit="h" stroke={colors.text} tick={{ fill: colors.text, fontSize: 12 }} width={monthAxis ? 44 : 36} />
             <Tooltip
               cursor={false}
               content={({ active, payload, label }) => {
@@ -91,7 +95,7 @@ export function SleepWeekChart({
                 const total = Number(payload[0]?.payload?.total ?? 0)
                 return (
                   <div style={{ background: '#fff', border: '1px solid #ccc', borderRadius: 3, padding: 10, fontSize: 12, color: '#545454' }}>
-                    <div>{formatDayLabel(String(label))}</div>
+                     <div>{formatDayLabel(monthAxis ? toIsoDateInZone(new Date(Number(label))) : String(label))}</div>
                     {payload.map((entry) => (
                       <div key={String(entry.dataKey)} style={{ color: entry.color }}>
                         {String(entry.name)} : {Number(entry.value ?? 0).toFixed(1)}h

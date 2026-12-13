@@ -1,3 +1,4 @@
+import {useContext} from 'react'
 import {
   CartesianGrid,
   Line,
@@ -12,22 +13,20 @@ import {memoOne} from '../dataCache.ts'
 import type {GarminDay, HrvSample} from '../types/garmin.ts'
 import {formatNumericDate, formatTimeInZone} from '../dates.ts'
 import {useDateSeparator} from '../dateFormat.ts'
+import {axisTicks, snapDomain} from './scales.ts'
 import {useChartColors} from './theme.ts'
-import {formatDayTime} from './timeAxis.ts'
-
-const hrvGapMs = 7.5 * 60_000 // Allow some drift around Garmin's five-minute cadence.
+import {formatDayTime, MonthChartDates, monthChartMargin, monthTrendRows, useMonthChartAxis} from './timeAxis.ts'
 
 export function HrvChart({
   samples,
-  sleepWindows = [],
   multiDay = false,
   title = 'HRV (ms)',
 }: {
   samples: HrvSample[]
-  sleepWindows?: { start: number; end: number }[]
   multiDay?: boolean
   title?: string
 }) {
+  const monthView = Boolean(useContext(MonthChartDates))
   const separator = useDateSeparator()
   const colors = useChartColors()
 
@@ -35,24 +34,14 @@ export function HrvChart({
     const points = samples
       .map((sample) => ({ t: Date.parse(sample.timestamp), value: sample.value, date: sample.date }))
       .filter((point) => Number.isFinite(point.t) && Number.isFinite(point.value))
-      .sort((a, b) => a.t - b.t)
-    const dates = new Map<string, { first: number; last: number }>()
-    const data: { x: number; t: number; value: number | null; isolated?: boolean }[] = []
-    let breakBefore = true
-    points.forEach((point, index) => {
-      const next = points[index + 1]
-      const breakAfter = next == null || next.date !== point.date || next.t - point.t > hrvGapMs
-      data.push({ x: index, t: point.t, value: point.value, isolated: breakBefore && breakAfter })
-      // Break the line halfway between samples without adding width to the axis.
-      if (next && breakAfter) data.push({ x: index + 0.5, t: point.t, value: null })
-      breakBefore = breakAfter
-      const date = dates.get(point.date)
-      if (date) date.last = index
-      else dates.set(point.date, { first: index, last: index })
+      .sort((a, b) => a.date.localeCompare(b.date) || a.t - b.t)
+    const dateLabels = new Map<number, string>()
+    const data = points.map((point, index) => {
+      if (point.date !== points[index - 1]?.date) {
+        dateLabels.set(index, point.date)
+      }
+      return { x: index, ...point }
     })
-    const dateLabels = new Map([...dates].map(([date, { first, last }]) =>
-      [(first + last) / 2, date] as const,
-    ))
     return {points, data, dateLabels}
   })
 
@@ -66,15 +55,10 @@ export function HrvChart({
   }
 
   const values = points.map((point) => point.value)
-  const yMin = Math.max(0, Math.min(...values) - 20)
-  const yMax = Math.max(...values) + 20
+  const [yMin, yMax] = snapDomain(Math.min(...values) - 5, Math.max(...values) + 5, 25)
 
   const last = points.length - 1
-  const bands = sleepWindows.flatMap(({ start, end }) => {
-    const first = points.findIndex((point) => point.t >= start && point.t <= end)
-    if (first < 0) return []
-    return [{ start: first, end: points.findLastIndex((point) => point.t >= start && point.t <= end) }]
-  })
+  const domain: [number, number] = last === 0 ? [-1, 1] : [0, last]
   const ticks = multiDay ? [...dateLabels.keys()] :
     Array.from({ length: Math.min(last, 5) + 1 }, (_, index) => Math.round(index * last / Math.max(1, Math.min(last, 5))))
 
@@ -82,29 +66,22 @@ export function HrvChart({
     <section className="card chart-card">
       <h2>{title}</h2>
       <p className="chart-legend">
-        <span className="swatch" style={{ background: colors.line }} /> HRV (ms) · Recorded samples only
-        {bands.length > 0 ? <><span className="swatch sleep" /> Sleep</> : null}
+        <span className="legend-item"><span className="swatch" style={{ background: colors.line }} />HRV (ms)</span>
+        <span className="legend-item"><span className="swatch sleep" />Sleep</span>
+        {multiDay ? <span>Recorded nights only</span> : null}
       </p>
       <div className="chart" role="img" aria-label={`${title} line chart in milliseconds`}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={data}
-            margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+            margin={monthView ? monthChartMargin() : { top: 8, right: 8, left: 0, bottom: 0 }}
           >
-            {bands.map((band) => (
-              <ReferenceArea
-                key={`${band.start}-${band.end}`}
-                x1={band.start}
-                x2={band.end}
-                fill={colors.sleepBand}
-                ifOverflow="hidden"
-              />
-            ))}
+            <ReferenceArea x1={domain[0]} x2={domain[1]} fill={colors.sleepBand} ifOverflow="hidden" />
             <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" />
             <XAxis
               dataKey="x"
               type="number"
-              domain={last === 0 ? [-1, 1] : [0, last]}
+              domain={domain}
               tickFormatter={(x: number) => multiDay ? formatNumericDate(dateLabels.get(x) ?? '', separator, 'short') : formatTimeInZone(points[x].t)}
               ticks={ticks}
               stroke={colors.text}
@@ -112,29 +89,28 @@ export function HrvChart({
             />
             <YAxis
               domain={[yMin, yMax]}
+              ticks={axisTicks(yMin, yMax, 25)}
               allowDecimals={false}
               stroke={colors.text}
               tick={{ fill: colors.text, fontSize: 12 }}
-              width={40}
+              width={monthView ? 44 : 40}
             />
             <Tooltip
               content={({ active, payload }) => {
                 if (!active || !payload?.[0]) return null
                 const row = payload[0].payload as (typeof data)[number]
-                if (row.value == null) return null
-                const inSleep = sleepWindows.some((band) => row.t >= band.start && row.t <= band.end)
                 return (
                   <div className="chart-tooltip">
+                    {multiDay ? <div>Sleep date {formatNumericDate(row.date, separator)}</div> : null}
                     <div>{formatDayTime(row.t)}</div>
-                    <div>{row.value.toFixed(0)} ms{inSleep ? ' · sleep' : ''}</div>
+                    <div>{row.value.toFixed(0)} ms</div>
                   </div>
                 )
               }}
             />
             <Line
               type="linear" dataKey="value" stroke={colors.line} strokeWidth={1.25}
-              connectNulls={false} isAnimationActive={false}
-              dot={({ cx, cy, payload }) => payload?.isolated ? <circle cx={cx} cy={cy} r={2.5} fill={colors.line} /> : null}
+              isAnimationActive={false} dot={last === 0 ? { r: 2.5 } : false}
             />
           </LineChart>
         </ResponsiveContainer>
@@ -144,6 +120,7 @@ export function HrvChart({
 }
 
 export function HrvTrendChart({ days, title = 'HRV trend' }: { days: GarminDay[]; title?: string }) {
+  const monthAxis = useMonthChartAxis()
   const separator = useDateSeparator()
   const colors = useChartColors()
   const data = memoOne(days, () =>
@@ -169,15 +146,16 @@ export function HrvTrendChart({ days, title = 'HRV trend' }: { days: GarminDay[]
     <section className="card chart-card">
       <h2>{title}</h2>
       <p className="chart-legend">
-        <span className="swatch" style={{ background: colors.line }} /> Average overnight HRV
+        <span className="legend-item"><span className="swatch" style={{ background: colors.line }} />Average overnight HRV</span>
       </p>
       <div className="chart" role="img" aria-label={`${title} average overnight HRV trend in milliseconds`}>
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <LineChart data={monthTrendRows(data, monthAxis?.ticks)} margin={monthAxis ? monthChartMargin() : { top: 8, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" />
             <XAxis
               dataKey="date"
               tickFormatter={(value) => formatNumericDate(String(value), separator, 'short')}
+              {...monthAxis}
               stroke={colors.text}
               tick={{ fill: colors.text, fontSize: 12 }}
             />
@@ -186,7 +164,7 @@ export function HrvTrendChart({ days, title = 'HRV trend' }: { days: GarminDay[]
               allowDecimals={false}
               stroke={colors.text}
               tick={{ fill: colors.text, fontSize: 12 }}
-              width={40}
+              width={monthAxis ? 44 : 40}
             />
             <Tooltip
               content={({ active, payload }) => {
@@ -195,7 +173,7 @@ export function HrvTrendChart({ days, title = 'HRV trend' }: { days: GarminDay[]
                 return (
                   <div className="chart-tooltip">
                     <div>{row.date}</div>
-                    <div>{row.avg.toFixed(0)} ms</div>
+                     <div>{row.avg.toFixed(0)} ms</div>
                     <div>{row.status}</div>
                   </div>
                 )

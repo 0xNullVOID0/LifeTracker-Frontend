@@ -12,8 +12,10 @@ import {useDateSeparator} from '../dateFormat.ts'
 import {formatNumericDate} from '../dates.ts'
 import type {GarminDay} from '../types/garmin.ts'
 import {useChartColors} from './theme.ts'
+import {monthChartMargin, monthTrendRows, useMonthChartAxis} from './timeAxis.ts'
 
 export function StressTrendChart({ days, title = 'Stress trend' }: { days: GarminDay[]; title?: string | null }) {
+  const monthAxis = useMonthChartAxis()
   const separator = useDateSeparator()
   const colors = useChartColors()
   const data = memoOne(days, () =>
@@ -35,11 +37,12 @@ export function StressTrendChart({ days, title = 'Stress trend' }: { days: Garmi
       </p>
       <div className="chart">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <LineChart data={monthTrendRows(data, monthAxis?.ticks)} margin={monthAxis ? monthChartMargin() : { top: 8, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" />
             <XAxis
               dataKey="date"
               tickFormatter={(value) => formatNumericDate(String(value), separator, 'short')}
+              {...monthAxis}
               stroke={colors.text}
               tick={{ fill: colors.text, fontSize: 12 }}
             />
@@ -48,9 +51,9 @@ export function StressTrendChart({ days, title = 'Stress trend' }: { days: Garmi
               allowDecimals={false}
               stroke={colors.text}
               tick={{ fill: colors.text, fontSize: 12 }}
-              width={40}
+              width={monthAxis ? 44 : 40}
             />
-            <Tooltip />
+            <Tooltip labelFormatter={monthAxis ? (value) => monthAxis.tickFormatter(Number(value)) : undefined} />
             <Line type="monotone" dataKey="average" stroke={colors.line} dot={{ r: 3 }} strokeWidth={2} />
             <Line type="monotone" dataKey="max" stroke={colors.awake} dot={{ r: 3 }} strokeWidth={1.5} />
           </LineChart>

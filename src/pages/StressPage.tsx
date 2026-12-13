@@ -11,6 +11,7 @@ import {DateStepper, StepChevron} from '../DateStepper.tsx'
 import {addDays, formatNumericDate} from '../dates.ts'
 import {useDateSeparator} from '../dateFormat.ts'
 import {monthDates} from '../sleepMath.ts'
+import {MonthChartDates} from '../charts/timeAxis.ts'
 import {publishGarminDays} from '../garminCache.ts'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
 import {useDateState} from '../useDateState.ts'
@@ -137,7 +138,9 @@ export function StressPage() {
       {trendDays.length === 0 ? (
         <p className="empty">No stress data for {monthLabel}.</p>
       ) : (
-        <StressTrendChart days={trendDays} />
+        <MonthChartDates value={monthDates(`${month}-01`)}>
+          <StressTrendChart days={trendDays} />
+        </MonthChartDates>
       )}
 
       {data ? (

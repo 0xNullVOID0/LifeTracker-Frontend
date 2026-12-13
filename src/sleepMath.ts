@@ -7,13 +7,6 @@ export const TARGET_WAKE_MS = 16 * 60 * 60 * 1000
 export const AWAKE_CAP_SECONDS = 32 * 3600
 export const AWAKE_INACCURATE_SECONDS = 24 * 3600
 
-export function sleepWindowInUtc(sleep: DailySleep | null | undefined): {start: number; end: number}[] {
-  if (!sleep) return []
-  const start = Date.parse(sleep.startGMT)
-  const end = Date.parse(sleep.endGMT)
-  return end > start ? [{start, end}] : []
-}
-
 export function parseTimeSpanMs(value: string): number | null {
   const match = /^(?:(\d+)\.)?(\d{1,2}):(\d{2}):(\d{2})/.exec(value)
   if (!match) return null
