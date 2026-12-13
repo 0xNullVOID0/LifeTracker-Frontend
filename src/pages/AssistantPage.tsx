@@ -10,6 +10,30 @@ import {useEnv} from '../useEnv.ts'
 import {GarminNav} from './NavBar.tsx'
 
 const MAX_QUESTION_LENGTH = 500
+const STORAGE_KEY = 'lifetracker.assistant'
+
+type StoredAssistantState = {
+  start: string
+  end: string
+  question: string
+  result: AssistantAskResponse | null
+}
+
+function loadStoredState(fallbackStart: string, fallbackEnd: string): StoredAssistantState {
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY)
+    if (!raw) return {start: fallbackStart, end: fallbackEnd, question: '', result: null}
+    const parsed = JSON.parse(raw) as Partial<StoredAssistantState>
+    return {
+      start: typeof parsed.start === 'string' ? parsed.start : fallbackStart,
+      end: typeof parsed.end === 'string' ? parsed.end : fallbackEnd,
+      question: typeof parsed.question === 'string' ? parsed.question : '',
+      result: parsed.result ?? null,
+    }
+  } catch {
+    return {start: fallbackStart, end: fallbackEnd, question: '', result: null}
+  }
+}
 
 const EXAMPLE_QUESTIONS = [
   'What were my average sleep duration, lowest HRV, and peak indoor CO2 in this range?',
@@ -22,13 +46,22 @@ export function AssistantPage() {
   const {demo, ready: envReady} = useEnv()
 
   const today = todayLocal()
-  const [start, setStart] = useState(() => addDays(today, -29))
-  const [end, setEnd] = useState(today)
-  const [question, setQuestion] = useState('')
+  const [initial] = useState(() => loadStoredState(addDays(today, -29), today))
+  const [start, setStart] = useState(initial.start)
+  const [end, setEnd] = useState(initial.end)
+  const [question, setQuestion] = useState(initial.question)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [result, setResult] = useState<AssistantAskResponse | null>(null)
+  const [result, setResult] = useState<AssistantAskResponse | null>(initial.result)
   const abortRef = useRef<AbortController | null>(null)
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({start, end, question, result}))
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [start, end, question, result])
 
   useEffect(() => {
     return () => abortRef.current?.abort()
@@ -42,6 +75,18 @@ export function AssistantPage() {
     const currentToday = todayLocal()
     setEnd(currentToday)
     setStart(addDays(currentToday, -(days - 1)))
+  }
+
+  function onClear() {
+    abortRef.current?.abort()
+    setQuestion('')
+    setResult(null)
+    setError(null)
+    try {
+      sessionStorage.removeItem(STORAGE_KEY)
+    } catch {
+      // Ignore storage errors
+    }
   }
 
   async function onSubmit(event: FormEvent) {
@@ -162,12 +207,22 @@ export function AssistantPage() {
           <span className="muted">
             {trimmedQuestion.length}/{MAX_QUESTION_LENGTH}
           </span>
-          <button
-            type="submit"
-            disabled={!trimmedQuestion || loading || disabledByDemo || rangeInvalid}
-          >
-            {loading ? 'Thinking…' : 'Ask'}
-          </button>
+          <div className="assistant-presets">
+            <button
+              type="button"
+              className="ghost"
+              disabled={loading || (!question && !result && !error)}
+              onClick={onClear}
+            >
+              Clear
+            </button>
+            <button
+              type="submit"
+              disabled={!trimmedQuestion || loading || disabledByDemo || rangeInvalid}
+            >
+              {loading ? 'Thinking…' : 'Ask'}
+            </button>
+          </div>
         </div>
       </form>
 
