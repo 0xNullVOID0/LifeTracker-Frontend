@@ -14,4 +14,5 @@ export type AssistantAskResponse = {
   citations: string[]
   rangeUsed: AssistantDateRange
   daysIncluded: number
+  productionClimateUnavailable?: boolean
 }

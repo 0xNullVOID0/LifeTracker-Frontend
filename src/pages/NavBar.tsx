@@ -9,6 +9,7 @@ export function GarminNav() {
   return (
     <nav className="nav">
       <NavLink to={`/home${q}`}>Home</NavLink>
+      <NavLink to="/assistant">Assistant</NavLink>
       <NavLink to={`/heartrate${q}`}>Heart rate</NavLink>
       <NavLink to={`/stress${q}`}>Stress</NavLink>
       <NavLink to={`/sleep${q}`}>Sleep</NavLink>
@@ -16,7 +17,6 @@ export function GarminNav() {
       <NavLink to={`/weather${q}`}>Weather</NavLink>
       <NavLink to={`/inside-outside${q}`}>Inside / out</NavLink>
       <NavLink to="/receipt">Receipt</NavLink>
-      <NavLink to="/assistant">Assistant</NavLink>
     </nav>
   )
 }

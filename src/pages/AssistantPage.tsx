@@ -136,12 +136,12 @@ export function AssistantPage() {
       </header>
 
       <p className="lede">
-        Ask questions across your Garmin, indoor RoomClimate, and Buienradar history (up to 180 days per query).
+        Ask questions across the available Garmin, indoor RoomClimate, and Buienradar weather data sets (up to 180 days per query).
       </p>
 
       {disabledByDemo ? (
         <div className="warning" role="status">
-          Assistant is disabled in Demo mode.
+          Only specific slices of data are available in demo mode for privacy reasons, so answers are limited by the dataset and thus RAG can't be utilized to it's full potential.
         </div>
       ) : null}
 
@@ -253,6 +253,11 @@ export function AssistantPage() {
             </span>
           </div>
           <div className="assistant-answer-text">
+            {result.productionClimateUnavailable ? (
+              <div className="warning" role="status">
+                Production climate and weather data are unavailable. This answer uses only local Garmin data.
+              </div>
+            ) : null}
             <ReactMarkdown remarkPlugins={[remarkGfm]}>
               {result.answer}
             </ReactMarkdown>
