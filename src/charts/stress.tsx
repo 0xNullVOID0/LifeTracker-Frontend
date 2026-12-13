@@ -11,7 +11,7 @@ import {memoOne} from '../dataCache.ts'
 import type {GarminDay} from '../types/garmin.ts'
 import {useChartColors} from './theme.ts'
 
-export function StressTrendChart({ days }: { days: GarminDay[] }) {
+export function StressTrendChart({ days, title = 'Stress trend' }: { days: GarminDay[]; title?: string | null }) {
   const colors = useChartColors()
   const data = memoOne(days, () =>
     days
@@ -25,10 +25,10 @@ export function StressTrendChart({ days }: { days: GarminDay[] }) {
 
   return (
     <section className="card chart-card">
-      <h2>Stress trend</h2>
+      {title ? <h2>{title}</h2> : null}
       <p className="chart-legend">
-        <span className="swatch stress-avg" /> Average
-        <span className="swatch stress-max" /> Max
+        <span className="legend-item"><span className="swatch stress-avg" />Average</span>
+        <span className="legend-item"><span className="swatch stress-max" />Max</span>
       </p>
       <div className="chart">
         <ResponsiveContainer width="100%" height="100%">

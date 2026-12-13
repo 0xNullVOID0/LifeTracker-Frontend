@@ -67,7 +67,7 @@ export function HeartRateChart({
   samples: HeartRateSample[]
   sleepWindows?: SleepWindow[]
   multiDay?: boolean
-  title?: string
+  title?: string | null
   onSelect?: (iso: string) => void
 }) {
   const colors = useChartColors()
@@ -93,7 +93,7 @@ export function HeartRateChart({
   if (data.length === 0) {
     return (
       <section className="card chart-card">
-        <h2>{title}</h2>
+        {title ? <h2>{title}</h2> : null}
         <p className="empty">No heart rate data for this period.</p>
       </section>
     )
@@ -112,10 +112,10 @@ export function HeartRateChart({
 
   return (
     <section className="card chart-card">
-      <h2>{title}</h2>
+      {title ? <h2>{title}</h2> : null}
       <p className="chart-legend">
-        <span className="swatch sleep" /> Sleep
-        <span className="swatch avg" /> Average
+        <span className="legend-item"><span className="swatch sleep" />Sleep</span>
+        <span className="legend-item"><span className="swatch avg" />Average</span>
       </p>
       <div className="chart">
         <ResponsiveContainer width="100%" height="100%">
@@ -187,7 +187,7 @@ export function HeartRateChart({
   )
 }
 
-export function HeartRateTrendChart({ days, title = 'Heart rate trend' }: { days: GarminDay[]; title?: string }) {
+export function HeartRateTrendChart({ days, title = 'Heart rate trend' }: { days: GarminDay[]; title?: string | null }) {
   const colors = useChartColors()
   const data = memoOne(days, () =>
     days
@@ -202,7 +202,7 @@ export function HeartRateTrendChart({ days, title = 'Heart rate trend' }: { days
   if (data.length === 0) {
     return (
       <section className="card chart-card">
-        <h2>{title}</h2>
+        {title ? <h2>{title}</h2> : null}
         <p className="empty">No heart rate data for this period.</p>
       </section>
     )
@@ -210,11 +210,11 @@ export function HeartRateTrendChart({ days, title = 'Heart rate trend' }: { days
 
   return (
     <section className="card chart-card">
-      <h2>{title}</h2>
+      {title ? <h2>{title}</h2> : null}
       <p className="chart-legend">
-        <span className="swatch" style={{ background: colors.line }} /> Resting
-        <span className="swatch" style={{ background: colors.deep }} /> Min
-        <span className="swatch awake" /> Max
+        <span className="legend-item"><span className="swatch" style={{ background: colors.line }} />Resting</span>
+        <span className="legend-item"><span className="swatch" style={{ background: colors.deep }} />Min</span>
+        <span className="legend-item"><span className="swatch" style={{ background: colors.awake }} />Max</span>
       </p>
       <div className="chart">
         <ResponsiveContainer width="100%" height="100%">
