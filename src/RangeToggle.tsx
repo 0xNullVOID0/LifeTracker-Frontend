@@ -20,7 +20,13 @@ export function RangeToggle({
   return (
     <div className="range-toggle">
       {ranges.map((range) => (
-        <button key={range} type="button" className={value === range ? 'active' : ''} onClick={() => onChange(range)}>
+        <button
+          key={range}
+          type="button"
+          className={value === range ? 'active' : ''}
+          aria-pressed={value === range}
+          onClick={() => onChange(range)}
+        >
           {labels[range]}
         </button>
       ))}

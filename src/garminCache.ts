@@ -13,6 +13,8 @@ export function publishGarminDay(day: GarminDay, overwrite = false) {
   publishValue(cacheKeys.heart(day.date), day.heartRate, overwrite)
   publishValue(cacheKeys.stress(day.date), day.stress, overwrite)
   publishValue(cacheKeys.sleep(day.date), day.sleep, overwrite)
+  if (overwrite && day.hrv == null) writeCache(cacheKeys.hrv(day.date), null)
+  else publishValue(cacheKeys.hrv(day.date), day.hrv, overwrite)
 }
 
 export function publishGarminDays(days: GarminDay[], overwrite = false) {

@@ -3,6 +3,7 @@
   heartRate: DailyHeartRate | null
   stress: DailyStress | null
   sleep: DailySleep | null
+  hrv: DailyHRV | null
   createdAt: string
   updatedAt: string
 }
@@ -60,4 +61,23 @@ export type AwakeWindow = {
   startLocal: string
   endLocal: string
   duration: string
+}
+
+export type HrvStatus = 'Balanced' | 'Unbalanced' | 'Low' | 'Poor' | 'Unknown'
+
+export type HrvSample = {
+  date: string
+  timestamp: string
+  value: number
+  createdAt: string
+  updatedAt: string
+}
+
+export type DailyHRV = {
+  date: string
+  avgOvernightHrv: number | null
+  status: HrvStatus | null
+  samples: HrvSample[]
+  createdAt: string
+  updatedAt: string
 }

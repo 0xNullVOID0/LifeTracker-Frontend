@@ -5,6 +5,7 @@ import {HomePage} from './pages/HomePage.tsx'
 import {WeatherPage} from './pages/WeatherPage.tsx'
 import {ClimatePage} from './pages/ClimatePage.tsx'
 import {HeartRatePage} from './pages/HeartRatePage.tsx'
+import {HrvPage} from './pages/HrvPage.tsx'
 import {InsideOutsidePage} from './pages/InsideOutsidePage.tsx'
 import {LoginPage} from './pages/LoginPage.tsx'
 import {ReceiptPage} from './pages/ReceiptPage.tsx'
@@ -44,6 +45,14 @@ export default function App() {
             element={
               <RequireAuth>
                 <HeartRatePage />
+              </RequireAuth>
+            }
+        />
+        <Route
+            path="/hrv"
+            element={
+              <RequireAuth>
+                <HrvPage />
               </RequireAuth>
             }
         />

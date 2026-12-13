@@ -26,6 +26,7 @@ export const cacheKeys = {
   heart: (date: string) => `heartrate:${date}`,
   sleep: (date: string) => `sleep:${date}`,
   stress: (date: string) => `stress:${date}`,
+  hrv: (date: string) => `hrv:${date}`,
   garminDay: (date: string) => `garmin-day:${date}`,
   awake: (date: string) => `awake:${date}`,
 }

@@ -578,6 +578,23 @@ button.ghost {
   font-family: var(--mono);
 }
 
+.hrv-status-balanced {
+  color: #1f7a4d !important;
+}
+
+.hrv-status-unbalanced,
+.hrv-status-low {
+  color: var(--warning) !important;
+}
+
+.hrv-status-poor {
+  color: var(--error) !important;
+}
+
+.hrv-status-unknown {
+  color: var(--text) !important;
+}
+
 .samples {
   overflow: auto;
   max-height: 14rem;
@@ -654,6 +671,10 @@ button.ghost {
 }
 
 @media (prefers-color-scheme: dark) {
+  .hrv-status-balanced {
+    color: #3dd68c !important;
+  }
+
   .swatch.sleep,
   .swatch.avg {
     background: #7eb8e0;

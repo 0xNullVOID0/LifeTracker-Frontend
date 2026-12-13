@@ -126,6 +126,7 @@ export function SleepPage() {
       ? `Sleep for ${fromIsoDate(requestedDate).toLocaleString(undefined, { month: 'long' })}`
       : `Sleep for Week ${isoWeek(requestedDate)}`
   const periodSleepDates = new Set(periodNights.filter((night) => night.sleep).map((night) => night.date))
+  const dayHrv = days.find((day) => day.date === requestedDate)?.hrv ?? null
 
   return (
     <main className="page wide">
@@ -224,6 +225,20 @@ export function SleepPage() {
                   <span>Avg sleep stress</span>
                   <strong>{data.avgSleepStress}</strong>
                 </p>
+                {dayHrv ? (
+                  <>
+                    <p>
+                      <span>Avg overnight HRV</span>
+                      <strong>{dayHrv.avgOvernightHrv == null ? '—' : `${dayHrv.avgOvernightHrv.toFixed(0)} ms`}</strong>
+                    </p>
+                    <p>
+                      <span>HRV status</span>
+                      <strong className={`hrv-status hrv-status-${(dayHrv.status ?? 'unknown').toLowerCase()}`}>
+                        {dayHrv.status ?? '—'}
+                      </strong>
+                    </p>
+                  </>
+                ) : null}
               </section>
             </>
           ) : null}
