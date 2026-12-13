@@ -1,0 +1,201 @@
+import {type FormEvent, useEffect, useRef, useState} from 'react'
+import {Link} from 'react-router-dom'
+import {askAssistant} from '../api/assistant.ts'
+import {ApiError, isAbortError} from '../api/client.ts'
+import {useAuth} from '../auth/AuthProvider.tsx'
+import {addDays, dateQuery, todayLocal} from '../dates.ts'
+import {ErrorNote} from '../ErrorNote.tsx'
+import type {AssistantAskResponse} from '../types/assistant.ts'
+import {useEnv} from '../useEnv.ts'
+import {GarminNav} from './NavBar.tsx'
+
+const MAX_QUESTION_LENGTH = 500
+
+const EXAMPLE_QUESTIONS = [
+  'What were my average sleep duration, lowest HRV, and peak indoor CO2 in this range?',
+  'On days where peak indoor CO2 exceeded 1200 ppm, how did my sleep and overnight HRV compare?',
+  'How did indoor room temperature and humidity track against outdoor Buienradar weather?',
+]
+
+export function AssistantPage() {
+  const {logout} = useAuth()
+  const {demo, ready: envReady} = useEnv()
+
+  const today = todayLocal()
+  const [start, setStart] = useState(() => addDays(today, -29))
+  const [end, setEnd] = useState(today)
+  const [question, setQuestion] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [result, setResult] = useState<AssistantAskResponse | null>(null)
+  const abortRef = useRef<AbortController | null>(null)
+
+  useEffect(() => {
+    return () => abortRef.current?.abort()
+  }, [])
+
+  const disabledByDemo = envReady && demo
+  const trimmedQuestion = question.trim()
+  const rangeInvalid = Boolean(start && end && end < start)
+
+  function applyPreset(days: number) {
+    const currentToday = todayLocal()
+    setEnd(currentToday)
+    setStart(addDays(currentToday, -(days - 1)))
+  }
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (!trimmedQuestion || loading || disabledByDemo || rangeInvalid) return
+
+    abortRef.current?.abort()
+    const controller = new AbortController()
+    abortRef.current = controller
+
+    setLoading(true)
+    setError(null)
+
+    try {
+      const response = await askAssistant(
+        {
+          question: trimmedQuestion,
+          start: start || undefined,
+          end: end || undefined,
+        },
+        controller.signal,
+      )
+      if (response) setResult(response)
+    } catch (reason) {
+      if (isAbortError(reason)) return
+      setError(reason instanceof ApiError ? reason.message : 'Request failed')
+    } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null
+        setLoading(false)
+      }
+    }
+  }
+
+  return (
+    <div className="page">
+      <header className="topbar">
+        <div>
+          <h1>Assistant</h1>
+          <GarminNav />
+        </div>
+        <button type="button" className="ghost" onClick={logout}>
+          Log out
+        </button>
+      </header>
+
+      <p className="lede">
+        Ask questions across your Garmin, indoor RoomClimate, and Buienradar history (up to 90 days per query).
+      </p>
+
+      {disabledByDemo ? (
+        <div className="warning" role="status">
+          Assistant is disabled in Demo mode.
+        </div>
+      ) : null}
+
+      <form className="card assistant-form" onSubmit={onSubmit}>
+        <div className="assistant-controls">
+          <label>
+            <span>Start</span>
+            <input
+              type="date"
+              value={start}
+              max={today}
+              onChange={(e) => setStart(e.target.value)}
+            />
+          </label>
+          <label>
+            <span>End</span>
+            <input
+              type="date"
+              value={end}
+              max={today}
+              onChange={(e) => setEnd(e.target.value)}
+            />
+          </label>
+          <div className="assistant-presets">
+            <button type="button" className="ghost" onClick={() => applyPreset(7)}>
+              Last 7 days
+            </button>
+            <button type="button" className="ghost" onClick={() => applyPreset(30)}>
+              Last 30 days
+            </button>
+          </div>
+        </div>
+
+        {rangeInvalid ? (
+          <p className="error">End date must not be before start date.</p>
+        ) : null}
+
+        <label className="assistant-question-label">
+          <span>Question</span>
+          <textarea
+            rows={3}
+            maxLength={MAX_QUESTION_LENGTH}
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder="Ask about sleep, HRV, stress, indoor CO2, or outdoor weather..."
+            disabled={disabledByDemo || loading}
+          />
+        </label>
+
+        <div className="assistant-examples">
+          {EXAMPLE_QUESTIONS.map((sample) => (
+            <button
+              key={sample}
+              type="button"
+              className="ghost assistant-example-btn"
+              disabled={disabledByDemo || loading}
+              onClick={() => setQuestion(sample)}
+            >
+              {sample}
+            </button>
+          ))}
+        </div>
+
+        <div className="assistant-footer">
+          <span className="muted">
+            {trimmedQuestion.length}/{MAX_QUESTION_LENGTH}
+          </span>
+          <button
+            type="submit"
+            disabled={!trimmedQuestion || loading || disabledByDemo || rangeInvalid}
+          >
+            {loading ? 'Thinking…' : 'Ask'}
+          </button>
+        </div>
+      </form>
+
+      <ErrorNote message={error} />
+
+      {result ? (
+        <section className="card assistant-answer">
+          <div className="assistant-meta">
+            <span>
+              Range: <strong>{result.rangeUsed.start}</strong> to <strong>{result.rangeUsed.end}</strong>
+            </span>
+            <span>
+              Days with data: <strong>{result.daysIncluded}</strong>
+            </span>
+          </div>
+          <p className="assistant-answer-text">{result.answer}</p>
+          {result.citations.length > 0 ? (
+            <div className="assistant-citations">
+              <span className="muted">Cited days:</span>
+              {result.citations.map((date) => (
+                <Link key={date} className="assistant-citation-link" to={`/home${dateQuery(date)}`}>
+                  {date}
+                </Link>
+              ))}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+    </div>
+  )
+}

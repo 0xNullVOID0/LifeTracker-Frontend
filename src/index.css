@@ -1076,3 +1076,102 @@ button.ghost {
   color: var(--text);
   font-style: italic;
 }
+
+
+.assistant-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.assistant-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.assistant-controls label,
+.assistant-question-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.assistant-presets {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.assistant-question-label textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.65rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+  resize: vertical;
+}
+
+.assistant-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.assistant-example-btn {
+  font-size: 0.8rem;
+  text-align: left;
+}
+
+.assistant-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.assistant-answer {
+  margin-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.assistant-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.assistant-answer-text {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.6;
+  color: var(--text-h);
+}
+
+.assistant-citations {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.assistant-citation-link {
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 0.82rem;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.assistant-citation-link:hover {
+  border-color: var(--accent);
+}

@@ -9,6 +9,7 @@ import {HrvPage} from './pages/HrvPage.tsx'
 import {InsideOutsidePage} from './pages/InsideOutsidePage.tsx'
 import {LoginPage} from './pages/LoginPage.tsx'
 import {ReceiptPage} from './pages/ReceiptPage.tsx'
+import {AssistantPage} from './pages/AssistantPage.tsx'
 import {SleepPage} from './pages/SleepPage.tsx'
 import {StressPage} from './pages/StressPage.tsx'
 import type {ReactNode} from 'react'
@@ -93,6 +94,14 @@ export default function App() {
             element={
               <RequireAuth>
                 <ReceiptPage />
+              </RequireAuth>
+            }
+        />
+        <Route
+            path="/assistant"
+            element={
+              <RequireAuth>
+                <AssistantPage />
               </RequireAuth>
             }
         />

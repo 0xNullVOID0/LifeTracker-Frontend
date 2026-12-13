@@ -17,6 +17,7 @@ export function GarminNav() {
       <NavLink to={`/weather${q}`}>Weather</NavLink>
       <NavLink to={`/inside-outside${q}`}>Inside / out</NavLink>
       <NavLink to="/receipt">Receipt</NavLink>
+      <NavLink to="/assistant">Assistant</NavLink>
     </nav>
   )
 }
