@@ -5,6 +5,7 @@ import {fetchBuienradarRange} from '../api/buienradar.ts'
 import {getRoomClimateByDay, getRoomClimateRange} from '../api/climate.ts'
 import {ApiError} from '../api/client.ts'
 import {AzureLoginForm} from '../AzureLoginForm.tsx'
+import {IndoorOutdoorCharts} from '../charts/indoorOutdoor.tsx'
 import {RoomClimateCharts} from '../charts/roomClimate.tsx'
 import {BuienradarCharts} from '../charts/weather.tsx'
 import {type DataSource, useDataSource} from '../dataSource.ts'
@@ -15,8 +16,9 @@ import type {BuienradarMeasurement} from '../types/buienradar.ts'
 import type {RoomClimateMeasurement} from '../types/climate.ts'
 import {liveMinuteMs, useLiveRefresh} from '../useLiveRefresh.ts'
 
-type SectionId = 'heartrate' | 'sleep' | 'climate' | 'weather' | 'stress'
-const sections: SectionId[] = ['heartrate', 'sleep', 'climate', 'weather', 'stress']
+type SectionId = 'heartrate' | 'sleep' | 'climate' | 'weather' | 'inside-outside' | 'stress'
+const sections: SectionId[] = ['heartrate', 'sleep', 'climate', 'weather', 'inside-outside', 'stress']
+const comparisonTitle = 'Inside & Outside climate comparisons'
 
 type Selection = {date: string; range: Range}
 
@@ -26,9 +28,9 @@ export function HomeSection({id, title, summary, status, children, date, range}:
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const openParam = params.get('open')
-  const expanded = new Set(openParam == null ? ['heartrate', 'sleep', 'climate'] : openParam.split(','))
+  const expanded = new Set(openParam == null ? ['heartrate', 'sleep', 'climate', 'weather'] : openParam.split(','))
   const open = expanded.has(id)
-  const detailRange = id === 'stress' || (id === 'climate' || id === 'weather') && range === 'month' ? 'day' : range
+  const detailRange = id === 'stress' || (id === 'climate' || id === 'weather' || id === 'inside-outside') && range === 'month' ? 'day' : range
   const detailParams = new URLSearchParams({date, range: detailRange})
   const detailPath = `/${id}?${detailParams}`
   const detailLink = <Link className="home-section-link" to={detailPath}
@@ -69,6 +71,7 @@ export function HomeClimate({firstDate, lastDate, ...selection}: Selection & {fi
     return <>
       <HomeSection {...selection} id="climate" title="Indoor climate" status="Production data unavailable for this answer" />
       <HomeSection {...selection} id="weather" title="Outdoor weather" status="Production data unavailable for this answer" />
+      <HomeSection {...selection} id="inside-outside" title={comparisonTitle} status="Production data unavailable for this answer" />
     </>
   }
   return <HomeClimateData {...selection} key={`${source}:${firstDate}:${lastDate}`} firstDate={firstDate} lastDate={lastDate} source={source} />
@@ -116,7 +119,6 @@ function HomeClimateData({firstDate, lastDate, source, ...selection}: Selection 
   const indoorHumidity = climate.reduce((sum, row) => sum + row.humidity, 0) / climate.length
   const avgTemp = weather.reduce((sum, row) => sum + row.temperature, 0) / weather.length
   const avgHumidity = weather.reduce((sum, row) => sum + row.humidity, 0) / weather.length
-  const maxRain = weather.reduce((peak, row) => Math.max(peak, row.rainFallLast24Hour ?? -Infinity), -Infinity)
   const signIn = needsLogin ? <AzureLoginForm onLoggedIn={setAzureToken} /> : null
   const emptyStatus = pending ? 'Loading…' : 'No data for this period'
   return <>
@@ -128,10 +130,12 @@ function HomeClimateData({firstDate, lastDate, source, ...selection}: Selection 
     <HomeSection {...selection} id="weather" title="Outdoor weather" summary={weather.length
       ? `Avg ${avgTemp.toFixed(1)}°C / ${avgHumidity.toFixed(0)}% RH` : undefined}
       status={signIn || weather.length ? undefined : errors[1] ?? emptyStatus}>
-      {signIn ?? <>
-        {Number.isFinite(maxRain) ? <p>Peak 24-hour rainfall reading: {maxRain.toFixed(1)} mm</p> : null}
-        <BuienradarCharts measurements={weather} multiDay={multiDay} />
-      </>}
+      {signIn ?? <BuienradarCharts measurements={weather} range={selection.range} />}
+    </HomeSection>
+    <HomeSection {...selection} id="inside-outside" title={comparisonTitle}
+      status={signIn || (climate.length && weather.length) ? undefined :
+        errors[0] ?? errors[1] ?? (pending || (!climate.length && !weather.length) ? emptyStatus : 'Indoor and outdoor data are both needed')}>
+      {signIn ?? <IndoorOutdoorCharts indoor={climate} outdoor={weather} multiDay={multiDay} />}
     </HomeSection>
   </>
 }

@@ -1,8 +1,10 @@
+import {useMemo} from 'react'
 import {Bar, CartesianGrid, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis} from 'recharts'
 import {memoOne} from '../dataCache.ts'
+import type {Range} from '../range.ts'
 import type {BuienradarMeasurement} from '../types/buienradar.ts'
 import {ClimateSeries} from './NumericSeriesChart.tsx'
-import {breakLineGaps} from './series.ts'
+import {breakLineGaps, bucketSensorSeries} from './series.ts'
 import {useChartColors} from './theme.ts'
 import {sensorTimeAxis} from './timeAxis.ts'
 
@@ -28,10 +30,9 @@ function TempHumidityChart({
   const { ticks: dayTicks, tickFormatter, labelFormatter } = sensorTimeAxis(data, multiDay)
   return (
     <section className="card chart-card">
-      <h2>Temperature + humidity</h2>
       <p className="chart-legend">
-        <span className="swatch awake" /> Temp
-        <span className="swatch avg" /> Humidity
+        <span className="legend-item"><span className="swatch" style={{ background: colors.line }} />Temperature</span>
+        <span className="legend-item"><span className="swatch" style={{ background: colors.avgLine }} />Humidity</span>
       </p>
       <div className="chart">
         <ResponsiveContainer width="100%" height="100%">
@@ -64,14 +65,14 @@ function TempHumidityChart({
             <Tooltip
               labelFormatter={(value) => labelFormatter(Number(value))}
               formatter={(value, name) =>
-                name === 'Temp'
+                 name === 'Temperature'
                   ? `${Number(value ?? 0).toFixed(1)}°C`
                   : `${Number(value ?? 0).toFixed(1)}%`
               }
             />
             <Line
               yAxisId="temp"
-              name="Temp"
+               name="Temperature"
               type="linear"
               dataKey="temperature"
               stroke={colors.line}
@@ -102,10 +103,12 @@ function RainSunChart({
   data,
   colors,
   multiDay = false,
+  bucketMinutes,
 }: {
-  data: WeatherPoint[]
+  data: Pick<WeatherPoint, 't' | 'precipitation' | 'sunpower'>[]
   colors: ReturnType<typeof useChartColors>
   multiDay?: boolean
+  bucketMinutes: number
 }) {
   const rainMax = data.reduce((max, row) => Math.max(max, row.precipitation ?? -Infinity), -Infinity)
   const sunMax = data.reduce((max, row) => Math.max(max, row.sunpower ?? -Infinity), -Infinity)
@@ -137,10 +140,10 @@ function RainSunChart({
               tick={{ ...tick, fill: colors.avgLine }} width={40} tickFormatter={(value) => Number(value).toFixed(1)} /> : null}
             {hasSun ? <YAxis yAxisId="sun" orientation={hasRain ? 'right' : 'left'} domain={[0, Math.max(1, sunMax)]}
               stroke={colors.awake} tick={{ ...tick, fill: colors.awake }} width={40} allowDecimals={false} /> : null}
-            <Tooltip labelFormatter={(value) => labelFormatter(Number(value))}
+            <Tooltip labelFormatter={(value) => `${labelFormatter(Number(value))}${bucketMinutes ? ` (${bucketMinutes} min avg)` : ''}`}
               formatter={(value, name) => name === 'Rain' ? `${Number(value).toFixed(1)} mm` : `${Math.round(Number(value))} W/m²`} />
             {hasRain ? <Bar yAxisId="rain" dataKey="precipitation" name="Rain" fill={colors.avgLine}
-              maxBarSize={18} isAnimationActive={false} /> : null}
+              barSize={bucketMinutes === 30 ? 2 : undefined} maxBarSize={18} isAnimationActive={false} /> : null}
             {hasSun ? <Line yAxisId="sun" dataKey="sunpower" name="Sun power" stroke={colors.awake} strokeWidth={1.5}
               dot={false} connectNulls={false} isAnimationActive={false} /> : null}
           </ComposedChart>
@@ -150,22 +153,26 @@ function RainSunChart({
   )
 }
 
-export function BuienradarCharts({ measurements, multiDay = false }: { measurements: BuienradarMeasurement[]; multiDay?: boolean }) {
+export function BuienradarCharts({ measurements, range = 'day' }: {
+  measurements: BuienradarMeasurement[]; range?: Range
+}) {
   const colors = useChartColors()
-  const data = memoOne(measurements, (): WeatherPoint[] =>
-    breakLineGaps(
-      measurements
-        .map((row): WeatherPoint => ({
-          t: new Date(row.timestamp).getTime(),
-          temperature: row.temperature,
-          humidity: row.humidity,
-          precipitation: row.precipitation,
-          windspeed: row.windspeed,
-          sunpower: row.sunpower,
-          airpressure: row.airpressure,
-        }))
-        .filter((row) => Number.isFinite(row.t))
-        .sort((a, b) => a.t - b.t),
+  const multiDay = range !== 'day'
+  const bucketMinutes = range === 'month' ? 30 : range === 'week' ? 20 : 0
+  const {data, points} = memoOne(measurements, () => {
+    const points = measurements
+      .map((row): WeatherPoint => ({
+        t: new Date(row.timestamp).getTime(),
+        temperature: row.temperature,
+        humidity: row.humidity,
+        precipitation: row.precipitation,
+        windspeed: row.windspeed,
+        sunpower: row.sunpower,
+        airpressure: row.airpressure,
+      }))
+      .filter((row) => Number.isFinite(row.t))
+      .sort((a, b) => a.t - b.t)
+    const data = breakLineGaps(points,
       (t) => ({
         t,
         temperature: null,
@@ -175,19 +182,30 @@ export function BuienradarCharts({ measurements, multiDay = false }: { measureme
         sunpower: null,
         airpressure: null,
       }),
-    ),
-  )
+    )
+    return {data, points}
+  })
+
+  const bucketedData = useMemo(() => {
+    if (!bucketMinutes) return data
+    const keys = bucketMinutes === 30 ? ['precipitation', 'sunpower', 'windspeed'] as const : ['precipitation', 'sunpower'] as const
+    return [...bucketSensorSeries(points, keys, bucketMinutes * 60_000)]
+      .map(([t, row]) => ({
+        t, precipitation: row.precipitation ?? null, sunpower: row.sunpower ?? null, windspeed: row.windspeed ?? null,
+      }))
+      .sort((a, b) => a.t - b.t)
+  }, [bucketMinutes, data, points])
 
   if (data.length === 0) return null
 
   return (
     <>
       <TempHumidityChart data={data} colors={colors} multiDay={multiDay} />
-      <RainSunChart data={data} colors={colors} multiDay={multiDay} />
+      <RainSunChart data={bucketedData} colors={colors} multiDay={multiDay} bucketMinutes={bucketMinutes} />
       <ClimateSeries
         title="Wind"
-        name="Wind"
-        data={data}
+        name={range === 'month' ? 'Wind (30 min avg)' : 'Wind'}
+        data={range === 'month' ? bucketedData : data}
         dataKey="windspeed"
         unit=" m/s"
         stroke={colors.avgLine}

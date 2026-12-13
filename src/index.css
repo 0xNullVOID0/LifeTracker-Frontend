@@ -1153,7 +1153,8 @@ button.ghost {
   align-items: center;
 }
 
-details.home-day-section:not([open]) {
+details.home-day-section:not([open]),
+details.home-day-section:not(.stored-weeks-panel) {
   gap: 0;
 }
 
@@ -1212,8 +1213,8 @@ details.home-day-section:not([open]) {
 }
 
 .home-day-content .chart:not(.sleep-stages-plot) {
-  width: calc(100% + 2rem);
-  margin-inline: -1.25rem -0.75rem;
+  width: calc(100% + 1.5rem);
+  margin-inline: -0.75rem;
 }
 
 .home-day-section[open]:has(.home-day-content > :last-child .chart:not(.sleep-stages-plot)) {
@@ -1234,9 +1235,20 @@ details.home-day-section:not([open]) {
   border-top: 1px solid var(--border);
 }
 
+.sleep-stages-legend {
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.65rem;
+}
+
 .chart-legend > .legend-item {
   display: inline-flex;
   align-items: center;
+}
+
+.sleep-stages-legend > .legend-item {
+  display: block;
+  white-space: nowrap;
 }
 
 .assistant-answer {

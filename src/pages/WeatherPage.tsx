@@ -229,7 +229,7 @@ export function WeatherPage() {
               <strong>{coveragePercent(coverage)}%</strong>
             </p>
           </section>
-          <BuienradarCharts measurements={dayRows} multiDay={view === 'week'} />
+           <BuienradarCharts measurements={dayRows} range={view} />
         </>
       ) : null}
       </>

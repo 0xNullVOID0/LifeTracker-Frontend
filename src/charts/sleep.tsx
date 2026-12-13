@@ -13,14 +13,15 @@ import {useChartColors} from './theme.ts'
 import {formatDayLabel, formatNumericDate} from '../dates.ts'
 import {useDateSeparator} from '../dateFormat.ts'
 
-function SleepStagesLegend({colors}: {colors: ReturnType<typeof useChartColors>}) {
+function SleepStagesLegend({title, colors}: {title: string; colors: ReturnType<typeof useChartColors>}) {
   return (
-    <p className="chart-legend">
+    <div className="chart-legend sleep-stages-legend">
+      <h2>{title}:</h2>
       <span className="legend-item"><span className="swatch" style={{ background: colors.deep }} />Deep</span>
       <span className="legend-item"><span className="swatch" style={{ background: colors.light }} />Light</span>
       <span className="legend-item"><span className="swatch" style={{ background: colors.rem }} />REM</span>
       <span className="legend-item"><span className="swatch" style={{ background: colors.awake }} />Awake</span>
-    </p>
+    </div>
   )
 }
 
@@ -62,8 +63,7 @@ export function SleepWeekChart({
 
   return (
     <section className="card chart-card">
-      <h2>{title}</h2>
-      <SleepStagesLegend colors={colors} />
+      <SleepStagesLegend title={title} colors={colors} />
       <div className="chart sleep-stages-plot">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
@@ -130,8 +130,7 @@ export function SleepStagesChart({ sleep }: { sleep: DailySleep }) {
 
   return (
     <section className="card chart-card">
-      <h2>Sleep stages</h2>
-      <SleepStagesLegend colors={colors} />
+      <SleepStagesLegend title="Sleep stages" colors={colors} />
       <div className="chart chart-short sleep-stages-plot">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} layout="vertical" margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>

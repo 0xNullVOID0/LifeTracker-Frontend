@@ -12,13 +12,13 @@ export function GarminNav() {
     <nav className="nav">
       <NavLink to={`/home${q}`}>Home</NavLink>
       <NavLink to="/assistant">Assistant</NavLink>
+      <NavLink to="/receipt">Receipt</NavLink>
+      <NavLink to={`/inside-outside${q}`}>Inside / out</NavLink>
       <NavLink to={`/heartrate${q}`}>Heart rate</NavLink>
       <NavLink to={`/stress${q}`}>Stress</NavLink>
       <NavLink to={`/sleep${q}`}>Sleep</NavLink>
       <NavLink to={`/climate${q}`}>Climate</NavLink>
       <NavLink to={`/weather${q}`}>Weather</NavLink>
-      <NavLink to={`/inside-outside${q}`}>Inside / out</NavLink>
-      <NavLink to="/receipt">Receipt</NavLink>
       <label hidden>
         Date format
         <select value={separator} onChange={(event) => setDateSeparator(event.target.value === '/' ? '/' : '-')}>

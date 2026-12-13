@@ -332,7 +332,6 @@ export function HomePage() {
         hasSleep ? `Shortfall ${formatSeconds(stats.shortfallSeconds)}` : null,
         dayHrv?.avgOvernightHrv != null ? `HRV ${dayHrv.avgOvernightHrv.toFixed(1)} ms` : null,
       ].filter(Boolean).join(' · ')}>
-        {hasSleep ? <p className="empty">Target: {stats.nights} × 8h. Extra sleep on long nights does not cancel sleep debt.</p> : null}
         {daySleep ? <SleepStagesChart sleep={daySleep} /> : range !== 'day' && hasSleep ? (
           <SleepWeekChart title="Sleep stages" nights={overviewNights}
             onSelect={(iso) => navigate(`/sleep?date=${iso}`)} monthView={range === 'month'} />

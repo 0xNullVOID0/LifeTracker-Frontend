@@ -1,7 +1,7 @@
 import type {DailySleep, GarminDay} from './types/garmin.ts'
 import {addDays, formatMs, formatSeconds, fromIsoDate, startOfMonth, startOfWeek, todayLocal} from './dates.ts'
 
-export const TARGET_SLEEP_SECONDS = 8 * 3600
+export const TARGET_SLEEP_SECONDS = 7 * 3600
 export const TARGET_WAKE_MS = 16 * 60 * 60 * 1000
 
 export const AWAKE_CAP_SECONDS = 32 * 3600
