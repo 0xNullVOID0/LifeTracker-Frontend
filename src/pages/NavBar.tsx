@@ -17,6 +17,13 @@ export function GarminNav() {
       <NavLink to={`/weather${q}`}>Weather</NavLink>
       <NavLink to={`/inside-outside${q}`}>Inside / out</NavLink>
       <NavLink to="/receipt">Receipt</NavLink>
+      <label hidden>
+        Date format
+        <select value={separator} onChange={(event) => setDateSeparator(event.target.value === '/' ? '/' : '-')}>
+          <option value="-">Dashes (-)</option>
+          <option value="/">Slashes (/)</option>
+        </select>
+      </label>
     </nav>
   )
 }

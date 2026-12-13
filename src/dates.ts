@@ -92,15 +92,20 @@ export function formatMs(ms: number): string {
   return formatSeconds(Math.floor(ms / 1000))
 }
 
-// My preferred date notation of "2026/09/07" and "09/07/2026"
-export function formatSlashDate(iso: string): string {
-  const [year, month, day] = iso.split('-').map(Number)
-  return `${year}/${String(month).padStart(2, '0')}/${String(day).padStart(2, '0')}`
+export type DateSeparator = '-' | '/'
+
+export function formatNumericDate(iso: string, separator: DateSeparator = '-', order: 'iso' | 'us' | 'dmy' | 'short' = 'iso'): string {
+  const [year, month, day] = iso.split('-')
+  if (!year || !month || !day) return iso
+  if (order === 'short') return [month, day].join(separator)
+  if (order === 'dmy') return [day, month, year].join(separator)
+  return (order === 'us' ? [month, day, year] : [year, month, day]).join(separator)
 }
 
-export function formatSlashDateUS(iso: string): string {
-  const [year, month, day] = iso.split('-').map(Number)
-  return `${String(month).padStart(2, '0')}/${String(day).padStart(2, '0')}/${year}`
+export function formatLocalTimestamp(value: string | Date, separator: DateSeparator): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return String(value)
+  return `${formatNumericDate(toIsoDate(date), separator)} ${date.toLocaleTimeString(undefined, {hourCycle: 'h23'})}`
 }
 
 // Compact "Sep 7" header form.

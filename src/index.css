@@ -500,11 +500,11 @@ button.ghost {
 
 .stored-weeks-panel {
   max-height: 13.5rem;
-  padding-bottom: 0;
 }
 
 .stored-weeks-panel[open] {
   gap: 5px;
+  padding-bottom: 0;
 }
 
 .stored-weeks-panel[open]::details-content {
@@ -1204,6 +1204,15 @@ details.home-day-section:not([open]) {
 
 .home-day-content .chart {
   cursor: pointer;
+}
+
+.home-day-content .chart:not(.sleep-stages-plot) {
+  width: calc(100% + 2rem);
+  margin-inline: -1.25rem -0.75rem;
+}
+
+.home-day-section[open]:has(.home-day-content > :last-child .chart:not(.sleep-stages-plot)) {
+  padding-bottom: 0.5rem;
 }
 
 .home-day-content > .chart-card {

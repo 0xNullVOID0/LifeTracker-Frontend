@@ -1,7 +1,7 @@
 import {useEffect, useId, useRef, useState} from 'react'
 import {DayPicker} from 'react-day-picker'
 import 'react-day-picker/style.css'
-import {fromIsoDate, toIsoDate, todayLocal} from './dates.ts'
+import {formatNumericDate, fromIsoDate, toIsoDate, todayLocal} from './dates.ts'
 
 type DatePickerProps = {
   value: string
@@ -32,12 +32,7 @@ export function DatePicker({ value, onChange, disabled }: DatePickerProps) {
     }
   }, [])
 
-  const label = selected.toLocaleDateString(undefined, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  })
+  const label = formatNumericDate(value, '-', 'dmy')
 
   return (
     <div className="datepicker" ref={rootRef}>

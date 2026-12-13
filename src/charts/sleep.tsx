@@ -56,7 +56,7 @@ export function SleepWeekChart({
         <span className="swatch" style={{ background: colors.rem }} /> REM
         <span className="swatch" style={{ background: colors.awake }} /> Awake
       </p>
-      <div className="chart">
+      <div className="chart sleep-stages-plot">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
             data={data}
@@ -123,7 +123,7 @@ export function SleepStagesChart({ sleep }: { sleep: DailySleep }) {
   return (
     <section className="card chart-card">
       <h2>Sleep stages</h2>
-      <div className="chart chart-short">
+      <div className="chart chart-short sleep-stages-plot">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} layout="vertical" margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
             <XAxis type="number" unit="h" stroke={colors.text} tick={{ fill: colors.text, fontSize: 12 }} />
