@@ -1,5 +1,7 @@
 import {type FormEvent, useEffect, useRef, useState} from 'react'
 import {Link} from 'react-router-dom'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import {askAssistant} from '../api/assistant.ts'
 import {ApiError, isAbortError} from '../api/client.ts'
 import {useAuth} from '../auth/AuthProvider.tsx'
@@ -250,7 +252,11 @@ export function AssistantPage() {
               Days with data: <strong>{result.daysIncluded}</strong>
             </span>
           </div>
-          <p className="assistant-answer-text">{result.answer}</p>
+          <div className="assistant-answer-text">
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>
+              {result.answer}
+            </ReactMarkdown>
+          </div>
           {result.citations.length > 0 ? (
             <div className="assistant-citations">
               <span className="muted">Cited days:</span>

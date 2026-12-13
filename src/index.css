@@ -1151,8 +1151,31 @@ button.ghost {
 
 .assistant-answer-text {
   margin: 0;
-  white-space: pre-wrap;
   line-height: 1.6;
+  color: var(--text-h);
+}
+
+.assistant-answer-text table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+  font-size: 0.85rem;
+}
+
+.assistant-answer-text th,
+.assistant-answer-text td {
+  text-align: left;
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.assistant-answer-text th {
+  color: var(--text-h);
+  font-family: var(--mono);
+}
+
+.assistant-answer-text td {
+  font-family: var(--mono);
   color: var(--text-h);
 }
 
