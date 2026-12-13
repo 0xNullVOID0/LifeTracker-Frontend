@@ -47,8 +47,11 @@ export function StoredWeeks({days, selectedDate, onSelectDate, onSelectWeek}: St
   const selectedWeek = startOfWeek(selectedDate)
 
   return (
-    <section className="card samples">
-      <h2>Available weeks for Demo</h2>
+    <details className="card samples home-day-section" open>
+      <summary>
+        <strong>Available weeks for Demo</strong>
+        <span className="muted">{weeks.length} {weeks.length === 1 ? 'week' : 'weeks'}</span>
+      </summary>
       <div className="stored-weeks">
         {weeks.map((week) => (
           <div key={week.key} className={week.key === selectedWeek ? 'stored-week active' : 'stored-week'}>
@@ -85,6 +88,6 @@ export function StoredWeeks({days, selectedDate, onSelectDate, onSelectWeek}: St
           </div>
         ))}
       </div>
-    </section>
+    </details>
   )
 }

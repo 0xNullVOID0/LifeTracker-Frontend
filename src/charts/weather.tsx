@@ -1,4 +1,4 @@
-import {Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis} from 'recharts'
+import {Bar, CartesianGrid, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis} from 'recharts'
 import {memoOne} from '../dataCache.ts'
 import type {BuienradarMeasurement} from '../types/buienradar.ts'
 import {ClimateSeries} from './NumericSeriesChart.tsx'
@@ -98,7 +98,7 @@ function TempHumidityChart({
   )
 }
 
-function RainBars({
+function RainSunChart({
   data,
   colors,
   multiDay = false,
@@ -107,39 +107,43 @@ function RainBars({
   colors: ReturnType<typeof useChartColors>
   multiDay?: boolean
 }) {
-  const values = data.map((row) => row.precipitation).filter((value): value is number => value != null)
-  const max = values.length > 0 ? Math.max(...values, 0.5) : 0.5
+  const rainMax = data.reduce((max, row) => Math.max(max, row.precipitation ?? -Infinity), -Infinity)
+  const sunMax = data.reduce((max, row) => Math.max(max, row.sunpower ?? -Infinity), -Infinity)
+  const hasRain = Number.isFinite(rainMax)
+  const hasSun = Number.isFinite(sunMax)
   const { ticks: dayTicks, tickFormatter, labelFormatter } = sensorTimeAxis(data, multiDay)
+  const margin = { top: 8, right: 8, left: 0, bottom: 0 }
+  const tick = { fill: colors.text, fontSize: 12 }
+  const timeAxis = {
+    dataKey: 't', type: 'number' as const, domain: ['dataMin', 'dataMax'] as [string, string],
+    padding: { left: 9, right: 9 }, tickFormatter, ticks: dayTicks, stroke: colors.text, tick,
+  }
+
+  if (!hasRain && !hasSun) return null
 
   return (
     <section className="card chart-card">
-      <h2>Rain</h2>
+      <h2>{hasRain && hasSun ? 'Rain & sun power' : hasRain ? 'Rain' : 'Sun power'}</h2>
+      <p className="chart-legend">
+        {hasRain ? <span className="legend-item"><span className="swatch avg" />Rain (mm)</span> : null}
+        {hasSun ? <span className="legend-item"><span className="swatch" style={{ background: colors.awake }} />Sun power (W/m²)</span> : null}
+      </p>
       <div className="chart">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-            <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" />
-            <XAxis
-              dataKey="t"
-              type="number"
-              domain={['dataMin', 'dataMax']}
-              tickFormatter={tickFormatter}
-              ticks={dayTicks}
-              stroke={colors.text}
-              tick={{ fill: colors.text, fontSize: 12 }}
-            />
-            <YAxis
-              domain={[0, max]}
-              stroke={colors.text}
-              tick={{ fill: colors.text, fontSize: 12 }}
-              width={40}
-              tickFormatter={(value) => Number(value).toFixed(1)}
-            />
-            <Tooltip
-              labelFormatter={(value) => labelFormatter(Number(value))}
-              formatter={(value) => `${Number(value ?? 0).toFixed(1)} mm`}
-            />
-            <Bar dataKey="precipitation" name="Rain" fill={colors.avgLine} maxBarSize={18} />
-          </BarChart>
+          <ComposedChart data={data} margin={margin}>
+            <CartesianGrid yAxisId={hasRain ? 'rain' : 'sun'} stroke={colors.grid} strokeDasharray="3 3" />
+            <XAxis {...timeAxis} />
+            {hasRain ? <YAxis yAxisId="rain" domain={[0, Math.max(rainMax, 0.5)]} stroke={colors.avgLine}
+              tick={{ ...tick, fill: colors.avgLine }} width={40} tickFormatter={(value) => Number(value).toFixed(1)} /> : null}
+            {hasSun ? <YAxis yAxisId="sun" orientation={hasRain ? 'right' : 'left'} domain={[0, Math.max(1, sunMax)]}
+              stroke={colors.awake} tick={{ ...tick, fill: colors.awake }} width={40} allowDecimals={false} /> : null}
+            <Tooltip labelFormatter={(value) => labelFormatter(Number(value))}
+              formatter={(value, name) => name === 'Rain' ? `${Number(value).toFixed(1)} mm` : `${Math.round(Number(value))} W/m²`} />
+            {hasRain ? <Bar yAxisId="rain" dataKey="precipitation" name="Rain" fill={colors.avgLine}
+              maxBarSize={18} isAnimationActive={false} /> : null}
+            {hasSun ? <Line yAxisId="sun" dataKey="sunpower" name="Sun power" stroke={colors.awake} strokeWidth={1.5}
+              dot={false} connectNulls={false} isAnimationActive={false} /> : null}
+          </ComposedChart>
         </ResponsiveContainer>
       </div>
     </section>
@@ -179,7 +183,7 @@ export function BuienradarCharts({ measurements, multiDay = false }: { measureme
   return (
     <>
       <TempHumidityChart data={data} colors={colors} multiDay={multiDay} />
-      <RainBars data={data} colors={colors} multiDay={multiDay} />
+      <RainSunChart data={data} colors={colors} multiDay={multiDay} />
       <ClimateSeries
         title="Wind"
         name="Wind"
@@ -189,17 +193,6 @@ export function BuienradarCharts({ measurements, multiDay = false }: { measureme
         stroke={colors.avgLine}
         colors={colors}
         scale="decimal"
-        multiDay={multiDay}
-      />
-      <ClimateSeries
-        title="Sun power"
-        name="Sun power"
-        data={data}
-        dataKey="sunpower"
-        unit=""
-        stroke={colors.awake}
-        colors={colors}
-        scale="co2"
         multiDay={multiDay}
       />
     </>
