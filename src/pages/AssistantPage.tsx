@@ -265,11 +265,15 @@ export function AssistantPage() {
           {result.citations.length > 0 ? (
             <div className="assistant-citations">
               <span className="muted">Cited days:</span>
-              {result.citations.map((date) => (
-                <Link key={date} className="assistant-citation-link" to={`/home${dateQuery(date)}&range=day`}>
-                  {date}
-                </Link>
-              ))}
+              {result.citations.map((date) => {
+                const params = new URLSearchParams(dateQuery(date))
+                params.set('range', 'day')
+                const sections = result.citationDetails?.find((citation) => citation.date === date)?.sections
+                if (sections?.length) params.set('open', sections.join(','))
+                if (result.productionClimateUnavailable) params.set('climateSource', 'unavailable')
+                else if (result.climateSource) params.set('climateSource', result.climateSource)
+                return <Link key={date} className="assistant-citation-link" to={`/home?${params}`}>{date}</Link>
+              })}
             </div>
           ) : null}
         </section>

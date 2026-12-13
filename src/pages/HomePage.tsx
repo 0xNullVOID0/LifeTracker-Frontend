@@ -7,6 +7,7 @@ import {DataGapNote} from '../DataGapNote.tsx'
 import {DayGapNote} from '../DayGapNote.tsx'
 import {ErrorNote} from '../ErrorNote.tsx'
 import {HeartRateChart, HeartRateTrendChart, type SleepWindow} from '../charts/heartRate.tsx'
+import {HrvChart} from '../charts/hrv.tsx'
 import {SleepStagesChart, SleepWeekChart} from '../charts/sleep.tsx'
 import {cacheKeys, cachedSlice, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {publishGarminDays} from '../garminCache.ts'
@@ -34,6 +35,7 @@ import {useRange} from '../useRange.ts'
 import {useRequestedDate} from '../useRequestedDate.ts'
 import {useEnv} from '../useEnv.ts'
 import {GarminNav} from './NavBar.tsx'
+import {HomeDayClimate, HomeDaySection} from './HomeDaySections.tsx'
 import {StoredWeeks} from './StoredWeeks.tsx'
 
 function sleepWindowFromSleep(sleep: DailySleep): SleepWindow | null {
@@ -156,7 +158,10 @@ export function HomePage() {
     range === 'month'
       ? `Sleep for ${fromIsoDate(requestedDate).toLocaleString(undefined, { month: 'long' })}`
       : `Sleep for Week ${isoWeek(requestedDate)}`
-  const daySleep = range === 'day' ? days.find((day) => day.date === requestedDate)?.sleep ?? null : null
+  const day = range === 'day' ? days.find((day) => day.date === requestedDate) : undefined
+  const daySleep = day?.sleep
+  const dayHrv = day?.hrv
+  const daySleepWindow = daySleep && sleepWindowFromSleep(daySleep)
 
   const heartTitle =
     range === 'month'
@@ -310,17 +315,39 @@ export function HomePage() {
         </section>
       ) : null}
 
-      {range !== 'month' ? (
+      {range === 'week' ? (
         <HeartRateChart
           samples={heartSamples}
           sleepWindows={heartSleepWindows}
-          multiDay={range === 'week'}
+          multiDay
           title={heartTitle}
           onSelect={(iso) => navigate(`/heartrate?date=${iso}`)}
         />
       ) : null}
 
-      {range === 'day' && daySleep ? <SleepStagesChart sleep={daySleep} /> : null}
+      {range === 'day' ? (
+        <>
+          <HomeDaySection id="heartrate" title="Heart rate"
+            summary={day?.heartRate?.restingRate != null ? `${day.heartRate.restingRate} bpm resting` : undefined}>
+            <HeartRateChart samples={heartSamples} sleepWindows={heartSleepWindows} title={heartTitle} />
+          </HomeDaySection>
+          <HomeDaySection id="sleep" title="Sleep & HRV" summary={[
+            daySleep?.sleepTimeSeconds != null ? formatSeconds(daySleep.sleepTimeSeconds) : null,
+            dayHrv?.avgOvernightHrv != null ? `${dayHrv.avgOvernightHrv.toFixed(1)} ms overnight HRV` : null,
+            dayHrv?.status,
+          ].filter(Boolean).join(' · ')}>
+            {daySleep ? <SleepStagesChart sleep={daySleep} /> : <p className="empty">No sleep data for this day.</p>}
+            {dayHrv?.samples.length ? <HrvChart samples={dayHrv.samples} sleepWindows={daySleepWindow ? [daySleepWindow] : []}
+              title="Overnight HRV" /> : <p className="empty">No overnight HRV samples for this day.</p>}
+          </HomeDaySection>
+          <HomeDaySection id="stress" title="Stress"
+            summary={day?.stress?.max != null ? `Peak ${day.stress.max}` : undefined}>
+            {day?.stress ? <p>Average: {day.stress.average ?? '—'} · Peak: {day.stress.max ?? '—'}</p> :
+              <p className="empty">No stress data for this day.</p>}
+          </HomeDaySection>
+          <HomeDayClimate date={requestedDate} />
+        </>
+      ) : null}
 
       {range === 'month' ? (
         <HeartRateTrendChart days={heartRateTrendDays} title={heartTitle} />
