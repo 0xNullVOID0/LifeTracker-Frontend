@@ -2,7 +2,7 @@ import {type FormEvent, useEffect, useRef, useState} from 'react'
 import {Link} from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import {askAssistant} from '../api/assistant.ts'
+import {askAssistant, getAssistantOldestDate} from '../api/assistant.ts'
 import {ApiError, isAbortError} from '../api/client.ts'
 import {useAuth} from '../auth/AuthProvider.tsx'
 import {addDays, dateQuery, formatNumericDate, todayLocal} from '../dates.ts'
@@ -22,19 +22,19 @@ type StoredAssistantState = {
   result: AssistantAskResponse | null
 }
 
-function loadStoredState(fallbackStart: string, fallbackEnd: string): StoredAssistantState {
+function loadStoredState(): StoredAssistantState {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY)
-    if (!raw) return {start: fallbackStart, end: fallbackEnd, question: '', result: null}
+    if (!raw) return {start: '', end: '', question: '', result: null}
     const parsed = JSON.parse(raw) as Partial<StoredAssistantState>
     return {
-      start: typeof parsed.start === 'string' ? parsed.start : fallbackStart,
-      end: typeof parsed.end === 'string' ? parsed.end : fallbackEnd,
+      start: typeof parsed.start === 'string' ? parsed.start : '',
+      end: typeof parsed.end === 'string' ? parsed.end : '',
       question: typeof parsed.question === 'string' ? parsed.question : '',
       result: parsed.result ?? null,
     }
   } catch {
-    return {start: fallbackStart, end: fallbackEnd, question: '', result: null}
+    return {start: '', end: '', question: '', result: null}
   }
 }
 
@@ -50,9 +50,10 @@ export function AssistantPage() {
   const {demo, ready: envReady} = useEnv()
 
   const today = todayLocal()
-  const [initial] = useState(() => loadStoredState(addDays(today, -29), today))
-  const [start, setStart] = useState(initial.start)
-  const [end, setEnd] = useState(initial.end)
+  const [initial] = useState(loadStoredState)
+  const [selectedStart, setStart] = useState(initial.start)
+  const [selectedEnd, setEnd] = useState(initial.end)
+  const [history, setHistory] = useState<{oldestDate: string | null; maxWindowDays: number} | null>()
   const [question, setQuestion] = useState(initial.question)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -61,24 +62,40 @@ export function AssistantPage() {
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({start, end, question, result}))
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({start: selectedStart, end: selectedEnd, question, result}))
     } catch {
       // Ignore storage quota errors
     }
-  }, [start, end, question, result])
+  }, [selectedStart, selectedEnd, question, result])
 
   useEffect(() => {
     return () => abortRef.current?.abort()
   }, [])
 
   const disabledByDemo = envReady && demo
+  useEffect(() => {
+    if (!envReady || demo) return
+    const controller = new AbortController()
+    void getAssistantOldestDate(controller.signal).then(
+      (data) => { if (!controller.signal.aborted) setHistory(data) },
+      () => { if (!controller.signal.aborted) setHistory(null) },
+    )
+    return () => controller.abort()
+  }, [envReady, demo])
+
+  const maxWindowDays = history?.maxWindowDays ?? 180
+  const start = selectedStart || history?.oldestDate || ''
+  const rangeLimit = start ? addDays(start, maxWindowDays - 1) : today
+  const latestEnd = rangeLimit < today ? rangeLimit : today
+  const end = selectedEnd || latestEnd
   const trimmedQuestion = question.trim()
   const rangeInvalid = Boolean(start && end && end < start)
+  const rangeTooLong = Boolean(start && end > rangeLimit)
+  const canAsk = envReady && !disabledByDemo && Boolean(start) && !rangeInvalid && !rangeTooLong
 
   function applyPreset(days: number) {
-    const currentToday = todayLocal()
-    setEnd(currentToday)
-    setStart(addDays(currentToday, -(days - 1)))
+    const presetEnd = addDays(start, Math.min(days, maxWindowDays) - 1)
+    setEnd(presetEnd < today ? presetEnd : today)
   }
 
   function onClear() {
@@ -95,7 +112,7 @@ export function AssistantPage() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
-    if (!trimmedQuestion || loading || disabledByDemo || rangeInvalid) return
+    if (!trimmedQuestion || loading || !canAsk) return
 
     abortRef.current?.abort()
     const controller = new AbortController()
@@ -168,24 +185,20 @@ export function AssistantPage() {
             />
           </label>
           <div className="assistant-presets">
-            <button type="button" className="ghost" onClick={() => applyPreset(7)}>
-              Last 7 days
-            </button>
-            <button type="button" className="ghost" onClick={() => applyPreset(30)}>
-              Last 30 days
-            </button>
-            <button type="button" className="ghost" onClick={() => applyPreset(90)}>
-              Last 90 days
-            </button>
-            <button type="button" className="ghost" onClick={() => applyPreset(180)}>
-              Last 180 days
-            </button>
+            {[7, 30, 90, 180].map((days) => (
+              <button key={days} type="button" className="ghost" disabled={!start} onClick={() => applyPreset(days)}>
+                {days} days
+              </button>
+            ))}
           </div>
         </div>
 
         {rangeInvalid ? (
           <p className="error">End date must not be before start date.</p>
         ) : null}
+        {rangeTooLong ? <p className="error">Queries are limited to {maxWindowDays} days.</p> : null}
+        {history === null && !start ? <p className="error">Could not load the oldest date. Choose a start date manually.</p> : null}
+        {history && !history.oldestDate && !start ? <p className="muted">No history dates found. Choose a start date manually.</p> : null}
 
         <label className="assistant-question-label">
           <span>Question (CTRL + ENTER to ask)</span>
@@ -234,7 +247,7 @@ export function AssistantPage() {
             </button>
             <button
               type="submit"
-              disabled={!trimmedQuestion || loading || disabledByDemo || rangeInvalid}
+              disabled={!trimmedQuestion || loading || !canAsk}
             >
               {loading ? 'Thinking…' : 'Ask'}
             </button>

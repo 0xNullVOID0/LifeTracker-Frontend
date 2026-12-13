@@ -14,7 +14,6 @@ import {cacheKeys, cachedSlice, hasCache, loadCache, readCache, refreshScopes} f
 import {publishGarminDays} from '../garminCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
 import {addDays, formatLocalTimestamp, formatSeconds, localDayStart, startOfMonth, startOfWeek, todayLocal} from '../dates.ts'
-import {useDateSeparator} from '../dateFormat.ts'
 import {analyzeCoverage, missingDates, timestampsOf} from '../gaps.ts'
 import {RangeToggle} from '../RangeToggle.tsx'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
@@ -49,7 +48,6 @@ function sleepWindowFromSleep(sleep: DailySleep): SleepWindow | null {
 }
 
 export function HomePage() {
-  const separator = useDateSeparator()
   const { logout } = useAuth()
   const { date, requestedDate, onSubmit, requestDate } = useRequestedDate()
   const { demo, environment, ready: envReady } = useEnv()
@@ -291,7 +289,7 @@ export function HomePage() {
           {wake && !sleeping ? (
             <p>
               <span>Since</span>
-              <strong>{formatLocalTimestamp(wake, separator)}</strong>
+              <strong>{formatLocalTimestamp(wake, '-', 'dmy')}</strong>
             </p>
           ) : null}
           {recommended && !sleeping ? (

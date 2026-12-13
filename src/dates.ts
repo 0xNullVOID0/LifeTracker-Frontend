@@ -102,10 +102,10 @@ export function formatNumericDate(iso: string, separator: DateSeparator = '-', o
   return (order === 'us' ? [month, day, year] : [year, month, day]).join(separator)
 }
 
-export function formatLocalTimestamp(value: string | Date, separator: DateSeparator): string {
+export function formatLocalTimestamp(value: string | Date, separator: DateSeparator, order: 'iso' | 'dmy' = 'iso'): string {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return String(value)
-  return `${formatNumericDate(toIsoDate(date), separator)} ${date.toLocaleTimeString(undefined, {hourCycle: 'h23'})}`
+  return `${formatNumericDate(toIsoDate(date), separator, order)} ${date.toLocaleTimeString(undefined, {hourCycle: 'h23'})}`
 }
 
 // Compact "Sep 7" header form.
