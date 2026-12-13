@@ -7,7 +7,7 @@ import {DataGapNote} from '../DataGapNote.tsx'
 import {DayGapNote} from '../DayGapNote.tsx'
 import {ErrorNote} from '../ErrorNote.tsx'
 import {HeartRateChart, HeartRateTrendChart, type SleepWindow} from '../charts/heartRate.tsx'
-import {HrvChart} from '../charts/hrv.tsx'
+import {HrvChart, HrvTrendChart} from '../charts/hrv.tsx'
 import {SleepStagesChart, SleepWeekChart} from '../charts/sleep.tsx'
 import {StressTrendChart} from '../charts/stress.tsx'
 import {cacheKeys, cachedSlice, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
@@ -162,8 +162,14 @@ export function HomePage() {
   const periodHrvSamples = cachedSlice(days, `home-hrv:${range}:${requestedDate}`, () =>
     range === 'day' ? [] : days.flatMap((day) => dates.includes(day.date) ? day.hrv?.samples ?? [] : []),
   )
+  const hrvAverageDays = cachedSlice(days, `home-hrv-average:${range}:${requestedDate}`, () =>
+    days.filter((day) => dates.includes(day.date) && day.hrv?.avgOvernightHrv != null),
+  )
+  const hasSleep = range === 'day' ? Boolean(daySleep) : sleepNightDates.size > 0
+  const hrvSamples = range === 'day' ? dayHrv?.samples ?? [] : periodHrvSamples
+  const emptyStatus = activityLoading ? 'Loading…' : error ? 'Could not load Garmin data' : 'No data for this period'
   const stressDays = cachedSlice(days, `home-stress:${range}:${requestedDate}`, () =>
-    days.filter((day) => dates.includes(day.date) && day.stress),
+    days.filter((day) => dates.includes(day.date) && (day.stress?.average != null || day.stress?.max != null)),
   )
   const peakStress = stressDays.reduce((peak, day) => Math.max(peak, day.stress?.max ?? -Infinity), -Infinity)
 
@@ -254,22 +260,6 @@ export function HomePage() {
         onSelectWeek={(weekStart) => selectStored('week', weekStart)}
       />
 
-      <section className="card metrics">
-        <p>
-          <span>Sleep this {range}</span>
-          <strong>{formatSeconds(stats.totalSeconds)}</strong>
-        </p>
-        <p>
-          <span>Target ({stats.nights} × 8h)</span>
-          <strong>{formatSeconds(stats.targetSeconds)}</strong>
-        </p>
-        <p>
-          <span>Shortfall</span>
-          <strong>{formatSeconds(stats.shortfallSeconds)}</strong>
-        </p>
-        <p className="empty">Extra sleep on long nights do not cancel sleep debt.</p>
-      </section>
-
       {isCurrentPeriod ? (
         <section className="card metrics">
           <p>
@@ -313,34 +303,46 @@ export function HomePage() {
       ) : null}
 
       <HomeSection id="heartrate" title="Heart rate"
-        summary={day?.heartRate?.restingRate != null ? `${day.heartRate.restingRate} bpm resting` : undefined}>
-        {range === 'month' ? <HeartRateTrendChart days={heartRateTrendDays} title={null} /> : (
+        summary={day?.heartRate?.restingRate != null ? `${day.heartRate.restingRate} bpm resting` : undefined}
+        status={heartSamples.length || heartRateTrendDays.length ? undefined : emptyStatus}>
+        {range === 'month' || !heartSamples.length ? <HeartRateTrendChart days={heartRateTrendDays} title={null} /> : (
           <HeartRateChart samples={heartSamples} sleepWindows={heartSleepWindows} multiDay={range === 'week'}
             title={null} onSelect={range === 'week' ? (iso) => navigate(`/heartrate?date=${iso}`) : undefined} />
         )}
       </HomeSection>
-      <HomeSection id="sleep" title="Sleep & HRV" summary={range === 'day' ? [
+      <HomeSection id="sleep" title="Sleep & HRV"
+        status={hasSleep || hrvSamples.length || hrvAverageDays.length ? undefined : emptyStatus} summary={range === 'day' ? [
         daySleep?.sleepTimeSeconds != null ? formatSeconds(daySleep.sleepTimeSeconds) : null,
         dayHrv?.avgOvernightHrv != null ? `${dayHrv.avgOvernightHrv.toFixed(1)} ms overnight HRV` : null,
         dayHrv?.status,
       ].filter(Boolean).join(' · ') : undefined}>
-        {range === 'day' ? (
-          <>
-            {daySleep ? <SleepStagesChart sleep={daySleep} /> : <p className="empty">No sleep data for this day.</p>}
-            {dayHrv?.samples.length ? <HrvChart samples={dayHrv.samples} sleepWindows={daySleepWindow ? [daySleepWindow] : []}
-              title="Overnight HRV" /> : <p className="empty">No overnight HRV samples for this day.</p>}
-          </>
-        ) : (
-          <>
-            <SleepWeekChart title="Sleep stages" nights={overviewNights}
-              onSelect={(iso) => navigate(`/sleep?date=${iso}`)} monthView={range === 'month'} />
-            <HrvChart samples={periodHrvSamples} multiDay title="Overnight HRV" />
-          </>
-        )}
+        {hasSleep ? <div className="metrics">
+          <p>
+            <span>Sleep this {range}</span>
+            <strong>{formatSeconds(stats.totalSeconds)}</strong>
+          </p>
+          <p>
+            <span>Target ({stats.nights} × 8h)</span>
+            <strong>{formatSeconds(stats.targetSeconds)}</strong>
+          </p>
+          <p>
+            <span>Shortfall</span>
+            <strong>{formatSeconds(stats.shortfallSeconds)}</strong>
+          </p>
+          <p className="empty">Extra sleep on long nights do not cancel sleep debt.</p>
+        </div> : null}
+        {daySleep ? <SleepStagesChart sleep={daySleep} /> : range !== 'day' && hasSleep ? (
+          <SleepWeekChart title="Sleep stages" nights={overviewNights}
+            onSelect={(iso) => navigate(`/sleep?date=${iso}`)} monthView={range === 'month'} />
+        ) : null}
+        {hrvSamples.length ? <HrvChart samples={hrvSamples} multiDay={range !== 'day'}
+          sleepWindows={daySleepWindow ? [daySleepWindow] : []} title="Overnight HRV" /> :
+          hrvAverageDays.length ? <HrvTrendChart days={hrvAverageDays} title="Overnight HRV" /> : null}
       </HomeSection>
       <HomeClimate firstDate={dates[0]} lastDate={dates[dates.length - 1]} />
-      <HomeSection id="stress" title="Stress" summary={Number.isFinite(peakStress) ? `Peak ${peakStress}` : undefined}>
-        {stressDays.length === 0 ? <p className="empty">No stress data for this {range}.</p> : range === 'day' ? (
+      <HomeSection id="stress" title="Stress" summary={Number.isFinite(peakStress) ? `Peak ${peakStress}` : undefined}
+        status={stressDays.length ? undefined : emptyStatus}>
+        {range === 'day' ? (
           <p>Average: {day?.stress?.average ?? '—'} · Peak: {day?.stress?.max ?? '—'}</p>
         ) : <StressTrendChart days={stressDays} title={null} />}
       </HomeSection>

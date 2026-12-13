@@ -1148,11 +1148,28 @@ button.ghost {
   font-size: 0.85rem;
 }
 
+.home-section-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.65rem;
+  color: var(--text-h);
+}
+
+.home-section-status .muted {
+  font-size: 0.85rem;
+}
+
 .home-day-content {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   margin-top: 1rem;
+}
+
+.home-day-content > .metrics {
+  display: grid;
+  gap: 0.5rem;
 }
 
 .home-day-content > .chart-card {
@@ -1163,7 +1180,7 @@ button.ghost {
   background: none;
 }
 
-.home-day-content > .chart-card + .chart-card {
+.home-day-content > :is(.metrics, .chart-card) + .chart-card {
   margin-top: 0;
   padding-top: 1rem;
   border-top: 1px solid var(--border);

@@ -10,7 +10,6 @@ import {BuienradarCharts} from '../charts/weather.tsx'
 import {type DataSource, useDataSource} from '../dataSource.ts'
 import {appDayStart} from '../dates.ts'
 import {loadCache} from '../dataCache.ts'
-import {ErrorNote} from '../ErrorNote.tsx'
 import type {BuienradarMeasurement} from '../types/buienradar.ts'
 import type {RoomClimateMeasurement} from '../types/climate.ts'
 import {liveMinuteMs, useLiveRefresh} from '../useLiveRefresh.ts'
@@ -18,13 +17,20 @@ import {liveMinuteMs, useLiveRefresh} from '../useLiveRefresh.ts'
 type SectionId = 'heartrate' | 'sleep' | 'climate' | 'weather' | 'stress'
 const sections: SectionId[] = ['heartrate', 'sleep', 'climate', 'weather', 'stress']
 
-export function HomeSection({id, title, summary, children}: {
-  id: SectionId; title: string; summary?: string; children: ReactNode
+export function HomeSection({id, title, summary, status, children}: {
+  id: SectionId; title: string; summary?: string; status?: string; children?: ReactNode
 }) {
   const [params, setParams] = useSearchParams()
   const openParam = params.get('open')
-  const expanded = new Set(openParam == null ? ['heartrate', 'sleep'] : openParam.split(','))
+  const expanded = new Set(openParam == null ? ['heartrate', 'sleep', 'climate'] : openParam.split(','))
   const open = expanded.has(id)
+  const label = <><strong>{title}</strong>{summary ? <span className="muted">{summary}</span> : null}</>
+
+  if (status) {
+    return <section className="card home-day-section">
+      <header className="home-section-status">{label}<span className="muted">{status}</span></header>
+    </section>
+  }
 
   return (
     <details className="card home-day-section" open={open}>
@@ -34,7 +40,7 @@ export function HomeSection({id, title, summary, children}: {
         next.set('open', sections.filter((section) => section === id ? !open : expanded.has(section)).join(','))
         setParams(next, {preventScrollReset: true})
       }}>
-        <strong>{title}</strong>{summary ? <span className="muted">{summary}</span> : null}
+        {label}
       </summary>
       {open ? <div className="home-day-content">{children}</div> : null}
     </details>
@@ -48,12 +54,8 @@ export function HomeClimate({firstDate, lastDate}: {firstDate: string; lastDate:
   const source = citedSource === 'prod' || citedSource === 'local' ? citedSource : selectedSource
   if (citedSource === 'unavailable') {
     return <>
-      <HomeSection id="climate" title="Indoor climate" summary="Production unavailable">
-        <p className="empty">Production climate data was unavailable for this answer.</p>
-      </HomeSection>
-      <HomeSection id="weather" title="Outdoor weather" summary="Production unavailable">
-        <p className="empty">Production weather data was unavailable for this answer.</p>
-      </HomeSection>
+      <HomeSection id="climate" title="Indoor climate" status="Production data unavailable for this answer" />
+      <HomeSection id="weather" title="Outdoor weather" status="Production data unavailable for this answer" />
     </>
   }
   return <HomeClimateData key={`${source}:${firstDate}:${lastDate}`} firstDate={firstDate} lastDate={lastDate} source={source} />
@@ -66,7 +68,6 @@ function HomeClimateData({firstDate, lastDate, source}: {firstDate: string; last
   const [errors, setErrors] = useState<(string | null)[]>([])
   const needsLogin = source === 'prod' && !azureToken
   const multiDay = firstDate !== lastDate
-  const period = multiDay ? 'period' : 'day'
   const cacheSuffix = `${source}:${firstDate}:${lastDate}`
   const {pending} = useLiveRefresh(azureToken, async ({isCurrent}) => {
     if (needsLogin) return
@@ -103,18 +104,20 @@ function HomeClimateData({firstDate, lastDate, source}: {firstDate: string; last
   const avgHumidity = weather.reduce((sum, row) => sum + row.humidity, 0) / weather.length
   const maxRain = weather.reduce((peak, row) => Math.max(peak, row.rainFallLast24Hour ?? -Infinity), -Infinity)
   const signIn = needsLogin ? <AzureLoginForm onLoggedIn={setAzureToken} /> : null
+  const emptyStatus = pending ? 'Loading…' : 'No data for this period'
   return <>
     <HomeSection id="climate" title="Indoor climate" summary={climate.length
-      ? `${label} · Avg ${indoorTemp.toFixed(1)}°C / ${indoorHumidity.toFixed(0)}% RH · Peak CO₂ ${peakCo2.toFixed(0)} ppm` : label}>
-      {signIn ?? (errors[0] ? <ErrorNote message={errors[0]} /> : pending ? <p>Loading climate…</p> :
-        climate.length ? <RoomClimateCharts measurements={climate} multiDay={multiDay} /> : <p className="empty">No indoor climate data for this {period}.</p>)}
+      ? `${label} · Avg ${indoorTemp.toFixed(1)}°C / ${indoorHumidity.toFixed(0)}% RH · Peak CO₂ ${peakCo2.toFixed(0)} ppm` : label}
+      status={signIn || climate.length ? undefined : errors[0] ?? emptyStatus}>
+      {signIn ?? <RoomClimateCharts measurements={climate} multiDay={multiDay} />}
     </HomeSection>
     <HomeSection id="weather" title="Outdoor weather" summary={weather.length
-      ? `${label} · Avg ${avgTemp.toFixed(1)}°C / ${avgHumidity.toFixed(0)}% RH` : label}>
-      {signIn ?? (errors[1] ? <ErrorNote message={errors[1]} /> : pending ? <p>Loading weather…</p> : weather.length ? <>
+      ? `${label} · Avg ${avgTemp.toFixed(1)}°C / ${avgHumidity.toFixed(0)}% RH` : label}
+      status={signIn || weather.length ? undefined : errors[1] ?? emptyStatus}>
+      {signIn ?? <>
         {Number.isFinite(maxRain) ? <p>Peak 24-hour rainfall reading: {maxRain.toFixed(1)} mm</p> : null}
         <BuienradarCharts measurements={weather} multiDay={multiDay} />
-      </> : <p className="empty">No outdoor weather data for this {period}.</p>)}
+      </>}
     </HomeSection>
   </>
 }
