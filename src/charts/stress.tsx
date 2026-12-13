@@ -8,10 +8,13 @@ import {
   YAxis,
 } from 'recharts'
 import {memoOne} from '../dataCache.ts'
+import {useDateSeparator} from '../dateFormat.ts'
+import {formatNumericDate} from '../dates.ts'
 import type {GarminDay} from '../types/garmin.ts'
 import {useChartColors} from './theme.ts'
 
 export function StressTrendChart({ days, title = 'Stress trend' }: { days: GarminDay[]; title?: string | null }) {
+  const separator = useDateSeparator()
   const colors = useChartColors()
   const data = memoOne(days, () =>
     days
@@ -36,7 +39,7 @@ export function StressTrendChart({ days, title = 'Stress trend' }: { days: Garmi
             <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" />
             <XAxis
               dataKey="date"
-              tickFormatter={(value) => String(value).slice(5).replace('-', '/')}
+              tickFormatter={(value) => formatNumericDate(String(value), separator, 'short')}
               stroke={colors.text}
               tick={{ fill: colors.text, fontSize: 12 }}
             />

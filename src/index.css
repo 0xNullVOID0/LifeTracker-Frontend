@@ -128,6 +128,10 @@ h1 {
   color: var(--text-h);
 }
 
+.nav > label[hidden] {
+  display: none;
+}
+
 .nav a.active {
   color: var(--text-h);
   font-weight: 600;
@@ -499,7 +503,7 @@ button.ghost {
 }
 
 .stored-weeks-panel {
-  max-height: 13.5rem;
+  max-height: 12.75rem;
 }
 
 .stored-weeks-panel[open] {
@@ -516,6 +520,7 @@ button.ghost {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  padding-inline-end: 1.25rem;
 }
 
 .stored-week button.link {

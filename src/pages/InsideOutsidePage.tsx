@@ -15,7 +15,8 @@ import {useAuth} from '../auth/AuthProvider.tsx'
 import {IndoorOutdoorCharts} from '../charts/indoorOutdoor.tsx'
 import {cacheKeys, dropCache, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
-import {addDays, appDayStart, formatSlashDate, todayLocal} from '../dates.ts'
+import {addDays, appDayStart, formatNumericDate, todayLocal} from '../dates.ts'
+import {useDateSeparator} from '../dateFormat.ts'
 import {analyzeCoverage, coveragePercent, timestampsOf} from '../gaps.ts'
 import type {BuienradarMeasurement} from '../types/buienradar.ts'
 import type {RoomClimateMeasurement} from '../types/climate.ts'
@@ -28,6 +29,7 @@ import {useNow} from '../useNow.ts'
 import {GarminNav} from './NavBar.tsx'
 
 export function InsideOutsidePage() {
+  const separator = useDateSeparator()
   const { logout } = useAuth()
   const source = useDataSource()
   const needsAzure = source === 'prod'
@@ -160,7 +162,7 @@ export function InsideOutsidePage() {
       <DataGapNote label="Outdoor" coverage={outdoorCoverage} />
 
       {!pending && indoorDay.length === 0 && outdoorDay.length === 0 ? (
-        <p className="empty">No indoor or outdoor rows for {view === 'week' ? `${formatSlashDate(rangeStart)} – ${formatSlashDate(rangeEnd)}` : formatSlashDate(requestedDate)}.</p>
+        <p className="empty">No indoor or outdoor rows for {view === 'week' ? `${formatNumericDate(rangeStart, separator)} – ${formatNumericDate(rangeEnd, separator)}` : formatNumericDate(requestedDate, separator)}.</p>
       ) : null}
 
       {view === 'day' && requestedDate === todayLocal() && (latestIndoor || latestOutdoor) ? (

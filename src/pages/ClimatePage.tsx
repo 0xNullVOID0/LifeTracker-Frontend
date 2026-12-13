@@ -14,7 +14,8 @@ import {useAuth} from '../auth/AuthProvider.tsx'
 import {RoomClimateCharts} from '../charts/roomClimate.tsx'
 import {cacheKeys, dropCache, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
-import {addDays, appDayStart, formatSlashDate, todayLocal} from '../dates.ts'
+import {addDays, appDayStart, formatNumericDate, todayLocal} from '../dates.ts'
+import {useDateSeparator} from '../dateFormat.ts'
 import {analyzeCoverage, coveragePercent, timestampsOf} from '../gaps.ts'
 import type {RoomClimateMeasurement} from '../types/climate.ts'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
@@ -24,6 +25,7 @@ import {useNow} from '../useNow.ts'
 import {GarminNav} from './NavBar.tsx'
 
 export function ClimatePage() {
+  const separator = useDateSeparator()
   const { logout } = useAuth()
   const source = useDataSource()
   const needsAzure = source === 'prod'
@@ -127,7 +129,7 @@ export function ClimatePage() {
           <DataGapNote label="Room climate" coverage={coverage} />
 
           {!pending && dayRows.length === 0 ? (
-             <p className="empty">No room climate rows for {view === 'week' ? `${formatSlashDate(rangeStart)} – ${formatSlashDate(rangeEnd)}` : formatSlashDate(requestedDate)}.</p>
+              <p className="empty">No room climate rows for {view === 'week' ? `${formatNumericDate(rangeStart, separator)} – ${formatNumericDate(rangeEnd, separator)}` : formatNumericDate(requestedDate, separator)}.</p>
           ) : null}
 
           {dayRows.length > 0 ? (

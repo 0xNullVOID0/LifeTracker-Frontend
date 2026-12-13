@@ -8,7 +8,8 @@ import type {DailyStress, GarminDay} from '../types/garmin.ts'
 import {StressTrendChart} from '../charts/stress.tsx'
 import {cacheKeys, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {DateStepper, StepChevron} from '../DateStepper.tsx'
-import {addDays, formatSlashDateUS} from '../dates.ts'
+import {addDays, formatNumericDate} from '../dates.ts'
+import {useDateSeparator} from '../dateFormat.ts'
 import {monthDates} from '../sleepMath.ts'
 import {publishGarminDays} from '../garminCache.ts'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
@@ -18,6 +19,7 @@ import {useRequestedDate} from '../useRequestedDate.ts'
 import {GarminNav} from './NavBar.tsx'
 
 export function StressPage() {
+  const separator = useDateSeparator()
   const { logout } = useAuth()
   const { date, requestedDate, onSubmit, requestDate } = useRequestedDate()
   const [data, setData] = useDateState(
@@ -142,7 +144,7 @@ export function StressPage() {
         <section className="card metrics">
           <p>
             <span>Date</span>
-            <strong>{formatSlashDateUS(data.date)}</strong>
+            <strong>{formatNumericDate(data.date, separator, 'us')}</strong>
           </p>
           <p>
             <span>Average</span>

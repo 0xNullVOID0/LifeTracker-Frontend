@@ -10,7 +10,8 @@ import {
 } from 'recharts'
 import {memoOne} from '../dataCache.ts'
 import type {GarminDay, HrvSample} from '../types/garmin.ts'
-import {formatTimeInZone} from '../dates.ts'
+import {formatNumericDate, formatTimeInZone} from '../dates.ts'
+import {useDateSeparator} from '../dateFormat.ts'
 import {useChartColors} from './theme.ts'
 import {formatDayTime} from './timeAxis.ts'
 
@@ -27,6 +28,7 @@ export function HrvChart({
   multiDay?: boolean
   title?: string
 }) {
+  const separator = useDateSeparator()
   const colors = useChartColors()
 
   const {points, data, dateLabels} = memoOne(samples, () => {
@@ -49,7 +51,7 @@ export function HrvChart({
       else dates.set(point.date, { first: index, last: index })
     })
     const dateLabels = new Map([...dates].map(([date, { first, last }]) =>
-      [(first + last) / 2, date.slice(5).replace('-', '/')] as const,
+      [(first + last) / 2, date] as const,
     ))
     return {points, data, dateLabels}
   })
@@ -103,7 +105,7 @@ export function HrvChart({
               dataKey="x"
               type="number"
               domain={last === 0 ? [-1, 1] : [0, last]}
-              tickFormatter={(x: number) => multiDay ? dateLabels.get(x) ?? '' : formatTimeInZone(points[x].t)}
+              tickFormatter={(x: number) => multiDay ? formatNumericDate(dateLabels.get(x) ?? '', separator, 'short') : formatTimeInZone(points[x].t)}
               ticks={ticks}
               stroke={colors.text}
               tick={{ fill: colors.text, fontSize: 12 }}
@@ -142,6 +144,7 @@ export function HrvChart({
 }
 
 export function HrvTrendChart({ days, title = 'HRV trend' }: { days: GarminDay[]; title?: string }) {
+  const separator = useDateSeparator()
   const colors = useChartColors()
   const data = memoOne(days, () =>
     days
@@ -174,7 +177,7 @@ export function HrvTrendChart({ days, title = 'HRV trend' }: { days: GarminDay[]
             <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" />
             <XAxis
               dataKey="date"
-              tickFormatter={(value) => String(value).slice(5).replace('-', '/')}
+              tickFormatter={(value) => formatNumericDate(String(value), separator, 'short')}
               stroke={colors.text}
               tick={{ fill: colors.text, fontSize: 12 }}
             />

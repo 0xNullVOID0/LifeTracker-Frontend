@@ -5,7 +5,8 @@ import remarkGfm from 'remark-gfm'
 import {askAssistant} from '../api/assistant.ts'
 import {ApiError, isAbortError} from '../api/client.ts'
 import {useAuth} from '../auth/AuthProvider.tsx'
-import {addDays, dateQuery, todayLocal} from '../dates.ts'
+import {addDays, dateQuery, formatNumericDate, todayLocal} from '../dates.ts'
+import {useDateSeparator} from '../dateFormat.ts'
 import {ErrorNote} from '../ErrorNote.tsx'
 import type {AssistantAskResponse} from '../types/assistant.ts'
 import {useEnv} from '../useEnv.ts'
@@ -44,6 +45,7 @@ const EXAMPLE_QUESTIONS = [
 ]
 
 export function AssistantPage() {
+  const separator = useDateSeparator()
   const {logout} = useAuth()
   const {demo, ready: envReady} = useEnv()
 
@@ -246,7 +248,7 @@ export function AssistantPage() {
         <section className="card assistant-answer">
           <div className="assistant-meta">
             <span>
-              Range: <strong>{result.rangeUsed.start}</strong> to <strong>{result.rangeUsed.end}</strong>
+              Range: <strong>{formatNumericDate(result.rangeUsed.start, separator)}</strong> to <strong>{formatNumericDate(result.rangeUsed.end, separator)}</strong>
             </span>
             <span>
               Days with data: <strong>{result.daysIncluded}</strong>
@@ -272,7 +274,7 @@ export function AssistantPage() {
                 if (sections?.length) params.set('open', sections.join(','))
                 if (result.productionClimateUnavailable) params.set('climateSource', 'unavailable')
                 else if (result.climateSource) params.set('climateSource', result.climateSource)
-                return <Link key={date} className="assistant-citation-link" to={`/home?${params}`}>{date}</Link>
+                return <Link key={date} className="assistant-citation-link" to={`/home?${params}`}>{formatNumericDate(date, separator)}</Link>
               })}
             </div>
           ) : null}

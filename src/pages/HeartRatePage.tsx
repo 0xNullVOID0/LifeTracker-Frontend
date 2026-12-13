@@ -9,7 +9,8 @@ import type {DailyHeartRate, DailySleep, GarminDay} from '../types/garmin.ts'
 import {HeartRateChart, HeartRateTrendChart, type SleepWindow} from '../charts/heartRate.tsx'
 import {cacheKeys, cachedSlice, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
-import {addDays, formatSlashDateUS, fromIsoDate, isoWeek, localDayStart} from '../dates.ts'
+import {addDays, formatLocalTimestamp, formatNumericDate, fromIsoDate, isoWeek, localDayStart} from '../dates.ts'
+import {useDateSeparator} from '../dateFormat.ts'
 import {analyzeCoverage, missingDates, timestampsOf} from '../gaps.ts'
 import {publishGarminDays} from '../garminCache.ts'
 import {monthDates, sleepByDate, weekDates} from '../sleepMath.ts'
@@ -21,12 +22,6 @@ import {useRange} from '../useRange.ts'
 import {useRequestedDate} from '../useRequestedDate.ts'
 import {useNow} from '../useNow.ts'
 import {GarminNav} from './NavBar.tsx'
-
-function formatTimestamp(value: string): string {
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return parsed.toLocaleString(undefined, { hour12: false }).replace(',', '')
-}
 
 function readSleepWindows(date: string): SleepWindow[] | undefined {
   const today = readCache<DailySleep | null>(cacheKeys.sleep(date))
@@ -49,6 +44,7 @@ function sleepWindowFromSleep(sleep: DailySleep): SleepWindow | null {
 }
 
 export function HeartRatePage() {
+  const separator = useDateSeparator()
   const { logout } = useAuth()
   const { date, requestedDate, onSubmit, requestDate } = useRequestedDate()
   const [range, setRange, stepDate] = useRange('day')
@@ -219,7 +215,7 @@ export function HeartRatePage() {
               <section className="card metrics">
                 <p>
                   <span>Date</span>
-                  <strong>{formatSlashDateUS(data.date)}</strong>
+                   <strong>{formatNumericDate(data.date, separator, 'us')}</strong>
                 </p>
                 <p>
                   <span>Resting</span>
@@ -252,7 +248,7 @@ export function HeartRatePage() {
                     <tbody>
                       {data.samples.map((sample) => (
                         <tr key={sample.timestamp}>
-                          <td>{formatTimestamp(sample.timestamp)}</td>
+                          <td>{formatLocalTimestamp(sample.timestamp, separator)}</td>
                           <td>{sample.bpm}</td>
                           <td>{sample.sleeping ? 'yes' : 'no'}</td>
                         </tr>

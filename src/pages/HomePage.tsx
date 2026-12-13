@@ -13,7 +13,8 @@ import {StressTrendChart} from '../charts/stress.tsx'
 import {cacheKeys, cachedSlice, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {publishGarminDays} from '../garminCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
-import {addDays, formatSeconds, localDayStart, startOfMonth, startOfWeek, todayLocal} from '../dates.ts'
+import {addDays, formatLocalTimestamp, formatSeconds, localDayStart, startOfMonth, startOfWeek, todayLocal} from '../dates.ts'
+import {useDateSeparator} from '../dateFormat.ts'
 import {analyzeCoverage, missingDates, timestampsOf} from '../gaps.ts'
 import {RangeToggle} from '../RangeToggle.tsx'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
@@ -26,6 +27,7 @@ import {
   recommendedTimes,
   sleepByDate,
   sleepStatsForDates,
+  sleepWindowInUtc,
   weekDates,
   AWAKE_CAP_SECONDS,
   AWAKE_INACCURATE_SECONDS,
@@ -47,6 +49,7 @@ function sleepWindowFromSleep(sleep: DailySleep): SleepWindow | null {
 }
 
 export function HomePage() {
+  const separator = useDateSeparator()
   const { logout } = useAuth()
   const { date, requestedDate, onSubmit, requestDate } = useRequestedDate()
   const { demo, environment, ready: envReady } = useEnv()
@@ -137,6 +140,14 @@ export function HomePage() {
   const heartRateTrendDays = cachedSlice(days, `home-heart-trend:${range}:${requestedDate}`, () =>
     days.filter((day) => dates.includes(day.date) && day.heartRate),
   )
+  const heartStats = heartRateTrendDays.reduce((stats, {heartRate}) => {
+    if (heartRate) {
+      if (Number.isFinite(heartRate.min)) stats.min = Math.min(stats.min, heartRate.min)
+      if (Number.isFinite(heartRate.max)) stats.max = Math.max(stats.max, heartRate.max)
+      stats.samples += heartRate.samples?.length ?? 0
+    }
+    return stats
+  }, {min: Infinity, max: -Infinity, samples: 0})
   const sleepNightDates = new Set(overviewNights.filter((night) => night.sleep).map((night) => night.date))
   const heartTrendDateSet = new Set(heartRateTrendDays.map((day) => day.date))
   const heartWindowStart = heartDates.length > 0 ? localDayStart(heartDates[0]) : 0
@@ -158,7 +169,6 @@ export function HomePage() {
   const day = range === 'day' ? days.find((day) => day.date === requestedDate) : undefined
   const daySleep = day?.sleep
   const dayHrv = day?.hrv
-  const daySleepWindow = daySleep && sleepWindowFromSleep(daySleep)
   const periodHrvSamples = cachedSlice(days, `home-hrv:${range}:${requestedDate}`, () =>
     range === 'day' ? [] : days.flatMap((day) => dates.includes(day.date) ? day.hrv?.samples ?? [] : []),
   )
@@ -281,7 +291,7 @@ export function HomePage() {
           {wake && !sleeping ? (
             <p>
               <span>Since</span>
-              <strong>{wake.toLocaleString(undefined, { hour12: false })}</strong>
+              <strong>{formatLocalTimestamp(wake, separator)}</strong>
             </p>
           ) : null}
           {recommended && !sleeping ? (
@@ -303,7 +313,12 @@ export function HomePage() {
       ) : null}
 
       <HomeSection id="heartrate" title="Heart rate" date={requestedDate} range={range}
-        summary={day?.heartRate?.restingRate != null ? `${day.heartRate.restingRate} bpm resting` : undefined}
+        summary={heartRateTrendDays.length ? [
+          day?.heartRate?.restingRate != null ? `${day.heartRate.restingRate} bpm resting` : null,
+          Number.isFinite(heartStats.min) ? `Min ${heartStats.min} bpm` : null,
+          Number.isFinite(heartStats.max) ? `Max ${heartStats.max} bpm` : null,
+          `Samples ${heartStats.samples}`,
+        ].filter(Boolean).join(' · ') : undefined}
         status={heartSamples.length || heartRateTrendDays.length ? undefined : emptyStatus}>
         {range === 'month' || !heartSamples.length ? <HeartRateTrendChart days={heartRateTrendDays} title={null} /> : (
           <HeartRateChart samples={heartSamples} sleepWindows={heartSleepWindows} multiDay={range === 'week'}
@@ -311,32 +326,19 @@ export function HomePage() {
         )}
       </HomeSection>
       <HomeSection id="sleep" title="Sleep & HRV" date={requestedDate} range={range}
-        status={hasSleep || hrvSamples.length || hrvAverageDays.length ? undefined : emptyStatus} summary={range === 'day' ? [
-        daySleep?.sleepTimeSeconds != null ? formatSeconds(daySleep.sleepTimeSeconds) : null,
-        dayHrv?.avgOvernightHrv != null ? `${dayHrv.avgOvernightHrv.toFixed(1)} ms overnight HRV` : null,
-        dayHrv?.status,
-      ].filter(Boolean).join(' · ') : undefined}>
-        {hasSleep ? <div className="metrics">
-          <p>
-            <span>Sleep this {range}</span>
-            <strong>{formatSeconds(stats.totalSeconds)}</strong>
-          </p>
-          <p>
-            <span>Target ({stats.nights} × 8h)</span>
-            <strong>{formatSeconds(stats.targetSeconds)}</strong>
-          </p>
-          <p>
-            <span>Shortfall</span>
-            <strong>{formatSeconds(stats.shortfallSeconds)}</strong>
-          </p>
-          <p className="empty">Extra sleep on long nights do not cancel sleep debt.</p>
-        </div> : null}
+        status={hasSleep || hrvSamples.length || hrvAverageDays.length ? undefined : emptyStatus} summary={[
+        hasSleep ? `Sleep ${formatSeconds(stats.totalSeconds)}` : null,
+        hasSleep ? `Target ${formatSeconds(stats.targetSeconds)}` : null,
+        hasSleep ? `Shortfall ${formatSeconds(stats.shortfallSeconds)}` : null,
+        dayHrv?.avgOvernightHrv != null ? `HRV ${dayHrv.avgOvernightHrv.toFixed(1)} ms` : null,
+      ].filter(Boolean).join(' · ')}>
+        {hasSleep ? <p className="empty">Target: {stats.nights} × 8h. Extra sleep on long nights does not cancel sleep debt.</p> : null}
         {daySleep ? <SleepStagesChart sleep={daySleep} /> : range !== 'day' && hasSleep ? (
           <SleepWeekChart title="Sleep stages" nights={overviewNights}
             onSelect={(iso) => navigate(`/sleep?date=${iso}`)} monthView={range === 'month'} />
         ) : null}
         {hrvSamples.length ? <HrvChart samples={hrvSamples} multiDay={range !== 'day'}
-          sleepWindows={daySleepWindow ? [daySleepWindow] : []} title="Overnight HRV" /> :
+          sleepWindows={sleepWindowInUtc(daySleep)} title="Overnight HRV" /> :
           hrvAverageDays.length ? <HrvTrendChart days={hrvAverageDays} title="Overnight HRV" /> : null}
       </HomeSection>
       <HomeClimate date={requestedDate} range={range} firstDate={dates[0]} lastDate={dates[dates.length - 1]} />

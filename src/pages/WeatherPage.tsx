@@ -15,7 +15,8 @@ import {useAuth} from '../auth/AuthProvider.tsx'
 import {BuienradarCharts} from '../charts/weather.tsx'
 import {cacheKeys, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
-import {addDays, appDayStart, formatSlashDate, todayLocal} from '../dates.ts'
+import {addDays, appDayStart, formatNumericDate, todayLocal} from '../dates.ts'
+import {useDateSeparator} from '../dateFormat.ts'
 import {analyzeCoverage, coveragePercent, timestampsOf} from '../gaps.ts'
 import type {BuienradarMeasurement} from '../types/buienradar.ts'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
@@ -25,6 +26,7 @@ import {useNow} from '../useNow.ts'
 import {GarminNav} from './NavBar.tsx'
 
 export function WeatherPage() {
+  const separator = useDateSeparator()
   const { logout } = useAuth()
   const source = useDataSource()
   const needsAzure = source === 'prod'
@@ -140,7 +142,7 @@ export function WeatherPage() {
       <DataGapNote label="Weather" coverage={coverage} />
 
       {!pending && dayRows.length === 0 ? (
-         <p className="empty">No Weather rows for {view === 'week' ? `${formatSlashDate(rangeStart)} – ${formatSlashDate(rangeEnd)}` : formatSlashDate(requestedDate)}.</p>
+          <p className="empty">No Weather rows for {view === 'week' ? `${formatNumericDate(rangeStart, separator)} – ${formatNumericDate(rangeEnd, separator)}` : formatNumericDate(requestedDate, separator)}.</p>
       ) : null}
 
       {latest ? (

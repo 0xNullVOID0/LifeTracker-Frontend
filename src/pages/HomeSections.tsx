@@ -111,7 +111,6 @@ function HomeClimateData({firstDate, lastDate, source, ...selection}: Selection 
       item.reason instanceof ApiError ? item.reason.message : 'Could not load measurements'))
   }, null)
 
-  const label = source === 'prod' ? 'Production' : 'Local'
   const peakCo2 = climate.reduce((peak, row) => Math.max(peak, row.cO2), -Infinity)
   const indoorTemp = climate.reduce((sum, row) => sum + row.temperature, 0) / climate.length
   const indoorHumidity = climate.reduce((sum, row) => sum + row.humidity, 0) / climate.length
@@ -122,12 +121,12 @@ function HomeClimateData({firstDate, lastDate, source, ...selection}: Selection 
   const emptyStatus = pending ? 'Loading…' : 'No data for this period'
   return <>
     <HomeSection {...selection} id="climate" title="Indoor climate" summary={climate.length
-      ? `${label} · Avg ${indoorTemp.toFixed(1)}°C / ${indoorHumidity.toFixed(0)}% RH · Peak CO₂ ${peakCo2.toFixed(0)} ppm` : label}
+      ? `Avg ${indoorTemp.toFixed(1)}°C / ${indoorHumidity.toFixed(0)}% RH · Peak CO₂ ${peakCo2.toFixed(0)} ppm` : undefined}
       status={signIn || climate.length ? undefined : errors[0] ?? emptyStatus}>
       {signIn ?? <RoomClimateCharts measurements={climate} multiDay={multiDay} />}
     </HomeSection>
     <HomeSection {...selection} id="weather" title="Outdoor weather" summary={weather.length
-      ? `${label} · Avg ${avgTemp.toFixed(1)}°C / ${avgHumidity.toFixed(0)}% RH` : label}
+      ? `Avg ${avgTemp.toFixed(1)}°C / ${avgHumidity.toFixed(0)}% RH` : undefined}
       status={signIn || weather.length ? undefined : errors[1] ?? emptyStatus}>
       {signIn ?? <>
         {Number.isFinite(maxRain) ? <p>Peak 24-hour rainfall reading: {maxRain.toFixed(1)} mm</p> : null}

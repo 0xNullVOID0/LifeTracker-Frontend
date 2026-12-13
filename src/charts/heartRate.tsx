@@ -9,7 +9,8 @@ import {
   YAxis,
 } from 'recharts'
 import {memoOne} from '../dataCache.ts'
-import {toIsoDate} from '../dates.ts'
+import {formatNumericDate, toIsoDate} from '../dates.ts'
+import {useDateSeparator} from '../dateFormat.ts'
 import type {GarminDay, HeartRateSample} from '../types/garmin.ts'
 import {breakLineGaps} from './series.ts'
 import {useChartColors} from './theme.ts'
@@ -189,6 +190,7 @@ export function HeartRateChart({
 }
 
 export function HeartRateTrendChart({ days, title = 'Heart rate trend' }: { days: GarminDay[]; title?: string | null }) {
+  const separator = useDateSeparator()
   const colors = useChartColors()
   const data = memoOne(days, () =>
     days
@@ -223,7 +225,7 @@ export function HeartRateTrendChart({ days, title = 'Heart rate trend' }: { days
             <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" />
             <XAxis
               dataKey="date"
-              tickFormatter={(value) => String(value).slice(5).replace('-', '/')}
+              tickFormatter={(value) => formatNumericDate(String(value), separator, 'short')}
               stroke={colors.text}
               tick={{ fill: colors.text, fontSize: 12 }}
             />

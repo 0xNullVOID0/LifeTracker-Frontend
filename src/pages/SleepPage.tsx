@@ -10,9 +10,10 @@ import {SleepStagesChart, SleepWeekChart} from '../charts/sleep.tsx'
 import {formatDayTime} from '../charts/timeAxis.ts'
 import {cacheKeys, cachedSlice, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
-import {fromIsoDate, formatSeconds, formatSlashDateUS, isoWeek} from '../dates.ts'
+import {fromIsoDate, formatLocalTimestamp, formatNumericDate, formatSeconds, isoWeek} from '../dates.ts'
+import {useDateSeparator} from '../dateFormat.ts'
 import {publishGarminDays} from '../garminCache.ts'
-import {monthDates, sleepByDate, weekDates} from '../sleepMath.ts'
+import {monthDates, sleepByDate, sleepWindowInUtc, weekDates} from '../sleepMath.ts'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
 import {RangeToggle} from '../RangeToggle.tsx'
 import {useDateState} from '../useDateState.ts'
@@ -20,12 +21,6 @@ import {liveSlowMs, useLiveRefresh} from '../useLiveRefresh.ts'
 import {useRange} from '../useRange.ts'
 import {useRequestedDate} from '../useRequestedDate.ts'
 import {GarminNav} from './NavBar.tsx'
-
-function formatTimestamp(value: string): string {
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return parsed.toLocaleString(undefined, { hour12: false }).replace(',', '')
-}
 
 function formatTimeSpan(value: string): string {
   const match = /^(?:(\d+)\.)?(\d{1,2}):(\d{2}):(\d{2})/.exec(value)
@@ -43,6 +38,7 @@ function loadErrorMessage(caught: unknown, fallback: string): string {
 }
 
 export function SleepPage() {
+  const separator = useDateSeparator()
   const { logout } = useAuth()
   const { date, requestedDate, onSubmit, requestDate } = useRequestedDate()
   const [range, setRange, stepDate] = useRange('day')
@@ -136,9 +132,6 @@ export function SleepPage() {
     const dates = new Set(periodNights.map((night) => night.date))
     return days.flatMap((day) => dates.has(day.date) ? day.hrv?.samples ?? [] : [])
   })
-  const sleepStart = data ? Date.parse(data.startGMT) : NaN
-  const sleepEnd = data ? Date.parse(data.endGMT) : NaN
-  const sleepWindows = sleepEnd > sleepStart ? [{ start: sleepStart, end: sleepEnd }] : []
 
   return (
     <main className="page wide">
@@ -203,15 +196,15 @@ export function SleepPage() {
               <section className="card metrics">
                 <p>
                   <span>Date</span>
-                  <strong>{formatSlashDateUS(data.date)}</strong>
+                   <strong>{formatNumericDate(data.date, separator, 'us')}</strong>
                 </p>
                 <p>
                   <span>Start (local)</span>
-                  <strong>{formatTimestamp(data.startLocal)}</strong>
+                   <strong>{formatLocalTimestamp(data.startLocal, separator)}</strong>
                 </p>
                 <p>
                   <span>End (local)</span>
-                  <strong>{formatTimestamp(data.endLocal)}</strong>
+                   <strong>{formatLocalTimestamp(data.endLocal, separator)}</strong>
                 </p>
                 <p>
                   <span>Sleep time</span>
@@ -261,7 +254,7 @@ export function SleepPage() {
 
           {dayHrv ? (
             <>
-              <HrvChart samples={dayHrv.samples} sleepWindows={sleepWindows} title="Overnight HRV" />
+              <HrvChart samples={dayHrv.samples} sleepWindows={sleepWindowInUtc(data)} title="Overnight HRV" />
               {dayHrv.samples.length > 0 ? (
                 <details className="card samples">
                   <summary>HRV readings ({dayHrv.samples.length})</summary>
@@ -291,16 +284,16 @@ export function SleepPage() {
               <p>
                 <span>Awake window</span>
                 <strong>
-                  {formatSlashDateUS(awake.priorSleepID)} → {formatSlashDateUS(awake.subsequentSleepID)}
+                   {formatNumericDate(awake.priorSleepID, separator, 'us')} → {formatNumericDate(awake.subsequentSleepID, separator, 'us')}
                 </strong>
               </p>
               <p>
                 <span>From</span>
-                <strong>{formatTimestamp(awake.startLocal)}</strong>
+                 <strong>{formatLocalTimestamp(awake.startLocal, separator)}</strong>
               </p>
               <p>
                 <span>Until</span>
-                <strong>{formatTimestamp(awake.endLocal)}</strong>
+                 <strong>{formatLocalTimestamp(awake.endLocal, separator)}</strong>
               </p>
               <p>
                 {/* TODO Duration or Awake for */}

@@ -10,7 +10,19 @@ import {
 import {memoOne} from '../dataCache.ts'
 import type {DailySleep} from '../types/garmin.ts'
 import {useChartColors} from './theme.ts'
-import {formatDayLabel} from '../dates.ts'
+import {formatDayLabel, formatNumericDate} from '../dates.ts'
+import {useDateSeparator} from '../dateFormat.ts'
+
+function SleepStagesLegend({colors}: {colors: ReturnType<typeof useChartColors>}) {
+  return (
+    <p className="chart-legend">
+      <span className="legend-item"><span className="swatch" style={{ background: colors.deep }} />Deep</span>
+      <span className="legend-item"><span className="swatch" style={{ background: colors.light }} />Light</span>
+      <span className="legend-item"><span className="swatch" style={{ background: colors.rem }} />REM</span>
+      <span className="legend-item"><span className="swatch" style={{ background: colors.awake }} />Awake</span>
+    </p>
+  )
+}
 
 export function SleepWeekChart({
   nights,
@@ -25,6 +37,7 @@ export function SleepWeekChart({
   title?: string
   monthView?: boolean
 }) {
+  const separator = useDateSeparator()
   const colors = useChartColors()
   const data = memoOne(nights, () =>
     nights.map((night) => ({
@@ -50,12 +63,7 @@ export function SleepWeekChart({
   return (
     <section className="card chart-card">
       <h2>{title}</h2>
-      <p className="chart-legend">
-        <span className="swatch" style={{ background: colors.deep }} /> Deep
-        <span className="swatch" style={{ background: colors.light }} /> Light
-        <span className="swatch" style={{ background: colors.rem }} /> REM
-        <span className="swatch" style={{ background: colors.awake }} /> Awake
-      </p>
+      <SleepStagesLegend colors={colors} />
       <div className="chart sleep-stages-plot">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
@@ -71,7 +79,7 @@ export function SleepWeekChart({
             <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" />
             <XAxis
               dataKey="date"
-              tickFormatter={(value) => (monthView ? String(value).slice(5).replace('-', '/') : formatDayLabel(value))}
+              tickFormatter={(value) => (monthView ? formatNumericDate(String(value), separator, 'short') : formatDayLabel(value))}
               stroke={colors.text}
               tick={{ fill: colors.text, fontSize: 12 }}
             />
@@ -123,6 +131,7 @@ export function SleepStagesChart({ sleep }: { sleep: DailySleep }) {
   return (
     <section className="card chart-card">
       <h2>Sleep stages</h2>
+      <SleepStagesLegend colors={colors} />
       <div className="chart chart-short sleep-stages-plot">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} layout="vertical" margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>

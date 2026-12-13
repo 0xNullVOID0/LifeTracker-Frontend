@@ -3,6 +3,8 @@ import {scanReceiptNutrition} from '../api/receipts.ts'
 import {ApiError} from '../api/client.ts'
 import {useAuth} from '../auth/AuthProvider.tsx'
 import {ErrorNote} from '../ErrorNote.tsx'
+import {useDateSeparator} from '../dateFormat.ts'
+import {formatLocalTimestamp} from '../dates.ts'
 import {prepareReceiptImage} from '../receiptImage.ts'
 import type {EnrichedReceiptItem, EnrichedReceiptResponse, FoodNutrients, ReceiptNutrient} from '../types/receipt.ts'
 import {GarminNav} from './NavBar.tsx'
@@ -10,12 +12,6 @@ import {GarminNav} from './NavBar.tsx'
 function formatAmount(value: number | null | undefined, currency: string | null): string {
   if (value == null) return '—'
   return currency ? `${value.toFixed(2)} ${currency}` : value.toFixed(2)
-}
-
-function formatDate(value: string | null): string {
-  if (!value) return '—'
-  const parsed = new Date(value)
-  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString(undefined, {hour12: false})
 }
 
 function formatNumber(value: number, digits = 2): string {
@@ -239,6 +235,7 @@ const EXPORT_FORMATS = {
 type ExportFormat = keyof typeof EXPORT_FORMATS
 
 export function ReceiptPage() {
+  const separator = useDateSeparator()
   const { logout } = useAuth()
   const [error, setError] = useState<string | null>(null)
   const [scanning, setScanning] = useState(false)
@@ -422,7 +419,7 @@ export function ReceiptPage() {
               <p>
                 <span>Purchased</span>
                 <strong>
-                  {formatDate(receipt.purchased_at)}
+                  {receipt.purchased_at ? formatLocalTimestamp(receipt.purchased_at, separator) : '—'}
                   {receipt.timestamp_is_guess ? ' (guessed)' : ''}
                 </strong>
               </p>

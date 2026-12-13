@@ -1,10 +1,12 @@
 import {NavLink, useSearchParams} from 'react-router-dom'
 import {dateQuery, parseDateParam} from '../dates.ts'
+import {setDateSeparator, useDateSeparator} from '../dateFormat.ts'
 
 export function GarminNav() {
   const [params] = useSearchParams()
   const date = parseDateParam(params.get('date'))
   const q = date ? dateQuery(date) : ''
+  const separator = useDateSeparator()
 
   return (
     <nav className="nav">
