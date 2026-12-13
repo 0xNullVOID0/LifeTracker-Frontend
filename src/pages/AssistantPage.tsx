@@ -122,7 +122,7 @@ export function AssistantPage() {
   }
 
   return (
-    <div className="page">
+    <div className="page wide">
       <header className="topbar">
         <div>
           <h1>Assistant</h1>
@@ -134,7 +134,7 @@ export function AssistantPage() {
       </header>
 
       <p className="lede">
-        Ask questions across your Garmin, indoor RoomClimate, and Buienradar history (up to 90 days per query).
+        Ask questions across your Garmin, indoor RoomClimate, and Buienradar history (up to 180 days per query).
       </p>
 
       {disabledByDemo ? (
@@ -170,6 +170,12 @@ export function AssistantPage() {
             <button type="button" className="ghost" onClick={() => applyPreset(30)}>
               Last 30 days
             </button>
+            <button type="button" className="ghost" onClick={() => applyPreset(90)}>
+              Last 90 days
+            </button>
+            <button type="button" className="ghost" onClick={() => applyPreset(180)}>
+              Last 180 days
+            </button>
           </div>
         </div>
 
@@ -178,12 +184,18 @@ export function AssistantPage() {
         ) : null}
 
         <label className="assistant-question-label">
-          <span>Question</span>
+          <span>Question (CTRL + ENTER to ask)</span>
           <textarea
             rows={3}
             maxLength={MAX_QUESTION_LENGTH}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault()
+                onSubmit(e as unknown as FormEvent<HTMLFormElement>)
+              }
+            }}
             placeholder="Ask about sleep, HRV, stress, indoor CO2, or outdoor weather..."
             disabled={disabledByDemo || loading}
           />
@@ -243,7 +255,7 @@ export function AssistantPage() {
             <div className="assistant-citations">
               <span className="muted">Cited days:</span>
               {result.citations.map((date) => (
-                <Link key={date} className="assistant-citation-link" to={`/home${dateQuery(date)}`}>
+                <Link key={date} className="assistant-citation-link" to={`/home${dateQuery(date)}&range=day`}>
                   {date}
                 </Link>
               ))}
