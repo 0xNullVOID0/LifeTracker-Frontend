@@ -10,9 +10,11 @@ import {
 } from 'recharts'
 import {memoOne} from '../dataCache.ts'
 import type {GarminDay, HrvSample} from '../types/garmin.ts'
-import {breakLineGaps} from './series.ts'
+import {formatTimeInZone} from '../dates.ts'
 import {useChartColors} from './theme.ts'
-import {formatDayStamp, formatDayTime, formatTickTime, localDayTicks} from './timeAxis.ts'
+import {formatDayTime} from './timeAxis.ts'
+
+const hrvGapMs = 7.5 * 60_000 // Allow some drift around Garmin's five-minute cadence.
 
 export function HrvChart({
   samples,
@@ -26,20 +28,33 @@ export function HrvChart({
   title?: string
 }) {
   const colors = useChartColors()
-  const data = memoOne(samples, () => {
-    const sorted = samples
-      .map((sample) => ({
-        t: new Date(sample.timestamp).getTime(),
-        value: sample.value,
-      }))
-      .filter((sample) => Number.isFinite(sample.t) && Number.isFinite(sample.value))
+
+  const {points, data, dateLabels} = memoOne(samples, () => {
+    const points = samples
+      .map((sample) => ({ t: Date.parse(sample.timestamp), value: sample.value, date: sample.date }))
+      .filter((point) => Number.isFinite(point.t) && Number.isFinite(point.value))
       .sort((a, b) => a.t - b.t)
-    return breakLineGaps(
-      sorted.map((sample) => ({ ...sample, value: sample.value as number | null })),
-      (t) => ({ t, value: null }),
-    )
+    const dates = new Map<string, { first: number; last: number }>()
+    const data: { x: number; t: number; value: number | null; isolated?: boolean }[] = []
+    let breakBefore = true
+    points.forEach((point, index) => {
+      const next = points[index + 1]
+      const breakAfter = next == null || next.date !== point.date || next.t - point.t > hrvGapMs
+      data.push({ x: index, t: point.t, value: point.value, isolated: breakBefore && breakAfter })
+      // Break the line halfway between samples without adding width to the axis.
+      if (next && breakAfter) data.push({ x: index + 0.5, t: point.t, value: null })
+      breakBefore = breakAfter
+      const date = dates.get(point.date)
+      if (date) date.last = index
+      else dates.set(point.date, { first: index, last: index })
+    })
+    const dateLabels = new Map([...dates].map(([date, { first, last }]) =>
+      [(first + last) / 2, date.slice(5).replace('-', '/')] as const,
+    ))
+    return {points, data, dateLabels}
   })
-  if (data.length === 0) {
+
+  if (points.length === 0) {
     return (
       <section className="card chart-card">
         <h2>{title}</h2>
@@ -47,22 +62,25 @@ export function HrvChart({
       </section>
     )
   }
-  const values = data.map((sample) => sample.value).filter((v): v is number => v != null)
+
+  const values = points.map((point) => point.value)
   const yMin = Math.max(0, Math.min(...values) - 20)
   const yMax = Math.max(...values) + 20
-  const tMin = data[0].t
-  const tMax = data[data.length - 1].t
-  const overlapping = sleepWindows.filter((band) => band.end > tMin && band.start < tMax)
-  const bands = overlapping.length > 0 ? overlapping : []
 
-  const dayTicks = multiDay ? localDayTicks(data) : undefined
-  const tickFormatter = multiDay ? formatDayStamp : formatTickTime
+  const last = points.length - 1
+  const bands = sleepWindows.flatMap(({ start, end }) => {
+    const first = points.findIndex((point) => point.t >= start && point.t <= end)
+    if (first < 0) return []
+    return [{ start: first, end: points.findLastIndex((point) => point.t >= start && point.t <= end) }]
+  })
+  const ticks = multiDay ? [...dateLabels.keys()] :
+    Array.from({ length: Math.min(last, 5) + 1 }, (_, index) => Math.round(index * last / Math.max(1, Math.min(last, 5))))
 
   return (
     <section className="card chart-card">
       <h2>{title}</h2>
       <p className="chart-legend">
-        <span className="swatch" style={{ background: colors.line }} /> HRV
+        <span className="swatch" style={{ background: colors.line }} /> HRV (ms) · Recorded samples only
         {bands.length > 0 ? <><span className="swatch sleep" /> Sleep</> : null}
       </p>
       <div className="chart" role="img" aria-label={`${title} line chart in milliseconds`}>
@@ -82,11 +100,11 @@ export function HrvChart({
             ))}
             <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" />
             <XAxis
-              dataKey="t"
+              dataKey="x"
               type="number"
-              domain={['dataMin', 'dataMax']}
-              tickFormatter={tickFormatter}
-              ticks={dayTicks}
+              domain={last === 0 ? [-1, 1] : [0, last]}
+              tickFormatter={(x: number) => multiDay ? dateLabels.get(x) ?? '' : formatTimeInZone(points[x].t)}
+              ticks={ticks}
               stroke={colors.text}
               tick={{ fill: colors.text, fontSize: 12 }}
             />
@@ -98,22 +116,24 @@ export function HrvChart({
               width={40}
             />
             <Tooltip
-              content={({ active, payload, label }) => {
+              content={({ active, payload }) => {
                 if (!active || !payload?.[0]) return null
-                const row = payload[0].payload as { value?: number | null }
+                const row = payload[0].payload as (typeof data)[number]
                 if (row.value == null) return null
-                const t = Number(label)
-                const inSleep = bands.some((band) => t >= band.start && t <= band.end)
-                const stamp = formatDayTime(t)
+                const inSleep = sleepWindows.some((band) => row.t >= band.start && row.t <= band.end)
                 return (
                   <div className="chart-tooltip">
-                    <div>{stamp}</div>
+                    <div>{formatDayTime(row.t)}</div>
                     <div>{row.value.toFixed(0)} ms{inSleep ? ' · sleep' : ''}</div>
                   </div>
                 )
               }}
             />
-            <Line type="linear" dataKey="value" stroke={colors.line} dot={false} strokeWidth={1.25} connectNulls={false} isAnimationActive={false} />
+            <Line
+              type="linear" dataKey="value" stroke={colors.line} strokeWidth={1.25}
+              connectNulls={false} isAnimationActive={false}
+              dot={({ cx, cy, payload }) => payload?.isolated ? <circle cx={cx} cy={cy} r={2.5} fill={colors.line} /> : null}
+            />
           </LineChart>
         </ResponsiveContainer>
       </div>

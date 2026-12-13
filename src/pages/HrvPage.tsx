@@ -5,7 +5,7 @@ import {useAuth} from '../auth/AuthProvider.tsx'
 import {DayGapNote} from '../DayGapNote.tsx'
 import {ErrorNote} from '../ErrorNote.tsx'
 import type {DailyHRV, GarminDay} from '../types/garmin.ts'
-import {HrvChart, HrvTrendChart} from '../charts/hrv.tsx'
+import {HrvChart} from '../charts/hrv.tsx'
 import {cacheKeys, cachedSlice, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
 import {formatSlashDateUS, fromIsoDate, isoWeek} from '../dates.ts'
@@ -47,9 +47,10 @@ export function HrvPage() {
       : range === 'week'
         ? `HRV for Week ${isoWeek(requestedDate)}`
         : 'HRV'
-  const periodTrendDays = cachedSlice(days, `hrv-trend:${range}:${requestedDate}`, () =>
-    days.filter((day) => hrvDates.includes(day.date) && day.hrv),
+  const hrvSamples = cachedSlice(days, `hrv-samples:${range}:${requestedDate}`, () =>
+    days.flatMap((day) => hrvDates.includes(day.date) ? day.hrv?.samples ?? [] : []),
   )
+  const periodTrendDays = days.filter((day) => hrvDates.includes(day.date) && day.hrv)
   const periodTrendDates = new Set(periodTrendDays.map((day) => day.date))
   const daySleepWindow = cachedSlice(days, `hrv-sleep-window:${requestedDate}`, () => {
     const sleep = days.find((day) => day.date === requestedDate)?.sleep
@@ -187,7 +188,7 @@ export function HrvPage() {
           ) : null}
         </>
       ) : (
-        <HrvTrendChart days={periodTrendDays} title={hrTitle} />
+        <HrvChart samples={hrvSamples} multiDay title={hrTitle} />
       )}
     </main>
   )
