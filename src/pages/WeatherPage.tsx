@@ -15,7 +15,7 @@ import {useAuth} from '../auth/AuthProvider.tsx'
 import {BuienradarCharts} from '../charts/weather.tsx'
 import {cacheKeys, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
-import {addDays, appDayStart, formatSlashDate} from '../dates.ts'
+import {addDays, appDayStart, formatSlashDate, todayLocal} from '../dates.ts'
 import {analyzeCoverage, coveragePercent, timestampsOf} from '../gaps.ts'
 import type {BuienradarMeasurement} from '../types/buienradar.ts'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
@@ -41,6 +41,7 @@ export function WeatherPage() {
   const [error, setError] = useState<string | null>(null)
   const now = useNow()
   const [syncing, setSyncing] = useState(false)
+  const [showStats, setShowStats] = useState(false)
 
   const { pending, cooldownMs, updateNow } = useLiveRefresh(
     `${source}:${azureToken ?? ''}`,
@@ -76,6 +77,8 @@ export function WeatherPage() {
   const windowStart = appDayStart(rangeStart)
   const windowEnd = Math.min(appDayStart(rangeEnd, 1), now)
   const coverage = analyzeCoverage(timestampsOf(dayRows), windowStart, windowEnd)
+  const today = todayLocal()
+  const isToday = rangeStart <= today && today <= rangeEnd
 
   async function onSync() {
     setSyncing(true)
@@ -151,6 +154,8 @@ export function WeatherPage() {
               <span>Weather</span>
               <strong>{latest.weatherdescription ?? '—'}</strong>
             </p>
+            {isToday ? (
+              <>
             <p>
               <span>Wind</span>
               <strong>
@@ -166,6 +171,43 @@ export function WeatherPage() {
               <span>Humidity</span>
               <strong>{latest.humidity.toFixed(1)}%</strong>
             </p>
+              </>
+            ) : null}
+            <details className="summary-toggle" open={showStats}>
+              <summary onClick={() => setShowStats(!showStats)}>Show summary stats</summary>
+              <p>
+                <span>Average wind</span>
+                <strong>
+                  {avgOf(dayRows, 'windspeed') == null ? '—' : `${avgOf(dayRows, 'windspeed')!.toFixed(1)} m/s`}
+                </strong>
+              </p>
+              <p>
+                <span>Min / Max wind</span>
+                <strong>
+                  {minMaxOf(dayRows, 'windspeed') == null ? '—' : `${minMaxOf(dayRows, 'windspeed')!.min.toFixed(1)} / ${minMaxOf(dayRows, 'windspeed')!.max.toFixed(1)} m/s`}
+                </strong>
+              </p>
+              <p>
+                <span>Average temp</span>
+                <strong>{avgOf(dayRows, 'temperature')!.toFixed(1)}°C</strong>
+              </p>
+              <p>
+                <span>Min / Max temp</span>
+                <strong>
+                  {minMaxOf(dayRows, 'temperature')!.min.toFixed(1)} / {minMaxOf(dayRows, 'temperature')!.max.toFixed(1)} °C
+                </strong>
+              </p>
+              <p>
+                <span>Average humidity</span>
+                <strong>{avgOf(dayRows, 'humidity')!.toFixed(1)}%</strong>
+              </p>
+              <p>
+                <span>Min / Max humidity</span>
+                <strong>
+                  {minMaxOf(dayRows, 'humidity')!.min.toFixed(1)} / {minMaxOf(dayRows, 'humidity')!.max.toFixed(1)} %
+                </strong>
+              </p>
+            </details>
             <p>
               <span>Rain (hour / 24h)</span>
               <strong>
@@ -198,6 +240,20 @@ const emptyBuienradar: BuienradarMeasurement[] = []
 
 function newest(rows: BuienradarMeasurement[]): BuienradarMeasurement {
   return rows.reduce((best, row) => (row.timestamp > best.timestamp ? row : best))
+}
+
+function avgOf(rows: BuienradarMeasurement[], key: 'windspeed' | 'temperature' | 'humidity'): number | null {
+  if (rows.length === 0) return null
+  const vals = rows.map(row => row[key]).filter((v): v is number => v != null)
+  if (vals.length === 0) return null
+  const sum = vals.reduce((t, v) => t + v, 0)
+  return sum / vals.length
+}
+
+function minMaxOf(rows: BuienradarMeasurement[], key: 'windspeed' | 'temperature' | 'humidity'): { min: number; max: number } | null {
+  const vals = rows.map(row => row[key]).filter((v): v is number => v != null)
+  if (vals.length === 0) return null
+  return { min: Math.min(...vals), max: Math.max(...vals) }
 }
 
 function fmt(value: number | null): string {

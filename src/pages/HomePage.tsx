@@ -51,7 +51,9 @@ export function HomePage() {
   // Live Garmin syncing is only allowed against a Development backend
   // staging and production (and any other environment) disable the Sync range button
   const syncDisabledReason = !envReady ? 'Checking environment…' : environment === 'Development'
-      ? null : `Syncing is only available in Development (this is ${environment})`
+      ? null : environment === 'Unknown'
+        ? 'Syncing is only available in local development'
+        : `Syncing is only available in Development (this is ${environment})`
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [range, setRange, stepDate] = useRange('week')

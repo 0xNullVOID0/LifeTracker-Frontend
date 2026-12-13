@@ -81,6 +81,37 @@ h1 {
   align-items: center;
 }
 
+.summary-toggle {
+  font-size: 0.875rem;
+  color: var(--text);
+  border-top: 1px solid var(--border);
+  margin-top: 0.5rem;
+  padding-top: 0.75rem;
+}
+
+.summary-toggle summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text-h);
+  outline: none;
+  margin-bottom: 0.5rem;
+}
+
+.summary-toggle summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary-toggle p {
+  margin: 0.25rem 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.summary-toggle p span {
+  color: color-mix(in srgb, var(--text) 65%);
+}
+
 .nav {
   display: flex;
   flex-wrap: wrap;

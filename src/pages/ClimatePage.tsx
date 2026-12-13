@@ -37,6 +37,7 @@ export function ClimatePage() {
     ? cacheKeys.roomClimateRange(rangeStart, rangeEnd)
     : cacheKeys.roomClimate(requestedDate)
   const [azureToken, setAzureToken] = useState(getAzureToken)
+  const [showStats, setShowStats] = useState(false)
   const [rows, setRows] = useState<RoomClimateMeasurement[] | null>(() => {
     const cached = readCache<RoomClimateMeasurement[]>(cacheKeys.roomClimate(requestedDate))
     return cached?.value ?? null
@@ -81,6 +82,8 @@ export function ClimatePage() {
   const windowStart = appDayStart(rangeStart)
   const windowEnd = Math.min(appDayStart(rangeEnd, 1), now)
   const coverage = analyzeCoverage(timestampsOf(dayRows), windowStart, windowEnd)
+  const today = todayLocal()
+  const isToday = rangeStart <= today && today <= rangeEnd
 
   return (
     <main className="page wide">
@@ -143,18 +146,67 @@ export function ClimatePage() {
                   <span>Coverage</span>
                   <strong>{coveragePercent(coverage)}%</strong>
                 </p>
-                <p>
-                  <span>Latest CO₂</span>
-                  <strong>{Math.round(newest(dayRows).cO2)}</strong>
-                </p>
-                <p>
-                  <span>Latest temp</span>
-                  <strong>{newest(dayRows).temperature.toFixed(1)}°C</strong>
-                </p>
-                <p>
-                  <span>Latest humidity</span>
-                  <strong>{newest(dayRows).humidity.toFixed(1)}%</strong>
-                </p>
+                <details className="summary-toggle" open={showStats}>
+                  <summary onClick={() => setShowStats(!showStats)}>Show summary stats</summary>
+                  {isToday ? (
+                    <>
+                    <p>
+                      <span>Latest CO₂</span>
+                      <strong>{Math.round(newest(dayRows).cO2)}</strong>
+                    </p>
+                    <p>
+                      <span>Latest temp</span>
+                      <strong>{newest(dayRows).temperature.toFixed(1)}°C</strong>
+                    </p>
+                    <p>
+                      <span>Latest humidity</span>
+                      <strong>{newest(dayRows).humidity.toFixed(1)}%</strong>
+                    </p>
+                    </>
+                  ) : null}
+                  {avgOf(dayRows, 'cO2') != null ? (
+                    <>
+                    <p>
+                      <span>Average CO₂</span>
+                      <strong>{Math.round(avgOf(dayRows, 'cO2')!)}</strong>
+                    </p>
+                    <p>
+                      <span>Min / Max CO₂</span>
+                      <strong>
+                        {Math.round(minMaxOf(dayRows, 'cO2')!.min)} / {Math.round(minMaxOf(dayRows, 'cO2')!.max)}
+                      </strong>
+                    </p>
+                    </>
+                  ) : null}
+                  {avgOf(dayRows, 'temperature') != null ? (
+                    <>
+                    <p>
+                      <span>Average temp</span>
+                      <strong>{avgOf(dayRows, 'temperature')!.toFixed(1)}°C</strong>
+                    </p>
+                    <p>
+                      <span>Min / Max temp</span>
+                      <strong>
+                        {minMaxOf(dayRows, 'temperature')!.min.toFixed(1)} / {minMaxOf(dayRows, 'temperature')!.max.toFixed(1)} °C
+                      </strong>
+                    </p>
+                    </>
+                  ) : null}
+                  {avgOf(dayRows, 'humidity') != null ? (
+                    <>
+                    <p>
+                      <span>Average humidity</span>
+                      <strong>{avgOf(dayRows, 'humidity')!.toFixed(1)}%</strong>
+                    </p>
+                    <p>
+                      <span>Min / Max humidity</span>
+                      <strong>
+                        {minMaxOf(dayRows, 'humidity')!.min.toFixed(1)} / {minMaxOf(dayRows, 'humidity')!.max.toFixed(1)} %
+                      </strong>
+                    </p>
+                    </>
+                  ) : null}
+                </details>
               </section>
               <RoomClimateCharts measurements={dayRows} multiDay={view === 'week'} />
             </>
@@ -169,4 +221,16 @@ const emptyClimate: RoomClimateMeasurement[] = []
 
 function newest(rows: RoomClimateMeasurement[]): RoomClimateMeasurement {
   return rows.reduce((best, row) => (row.timestamp > best.timestamp ? row : best))
+}
+
+function avgOf(rows: RoomClimateMeasurement[], key: 'cO2' | 'temperature' | 'humidity'): number | null {
+  if (rows.length === 0) return null
+  const sum = rows.reduce((t, row) => t + row[key], 0)
+  return sum / rows.length
+}
+
+function minMaxOf(rows: RoomClimateMeasurement[], key: 'cO2' | 'temperature' | 'humidity'): { min: number; max: number } | null {
+  if (rows.length === 0) return null
+  const vals = rows.map(row => row[key])
+  return { min: Math.min(...vals), max: Math.max(...vals) }
 }
