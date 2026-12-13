@@ -5,7 +5,6 @@ import {HomePage} from './pages/HomePage.tsx'
 import {WeatherPage} from './pages/WeatherPage.tsx'
 import {ClimatePage} from './pages/ClimatePage.tsx'
 import {HeartRatePage} from './pages/HeartRatePage.tsx'
-import {HrvPage} from './pages/HrvPage.tsx'
 import {InsideOutsidePage} from './pages/InsideOutsidePage.tsx'
 import {LoginPage} from './pages/LoginPage.tsx'
 import {ReceiptPage} from './pages/ReceiptPage.tsx'
@@ -22,6 +21,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
 }
 
 export default function App() {
+  const {search} = useLocation()
   return (
       <Routes>
         <Route path="/login" element={<LoginPage />} />
@@ -49,14 +49,7 @@ export default function App() {
               </RequireAuth>
             }
         />
-        <Route
-            path="/hrv"
-            element={
-              <RequireAuth>
-                <HrvPage />
-              </RequireAuth>
-            }
-        />
+        <Route path="/hrv" element={<Navigate to={{pathname: '/sleep', search}} replace />} />
         <Route
             path="/sleep"
             element={

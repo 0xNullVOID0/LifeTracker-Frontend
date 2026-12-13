@@ -5,7 +5,9 @@ import {useAuth} from '../auth/AuthProvider.tsx'
 import {DayGapNote} from '../DayGapNote.tsx'
 import {ErrorNote} from '../ErrorNote.tsx'
 import type {AwakeWindow, DailySleep, GarminDay} from '../types/garmin.ts'
+import {HrvChart} from '../charts/hrv.tsx'
 import {SleepStagesChart, SleepWeekChart} from '../charts/sleep.tsx'
+import {formatDayTime} from '../charts/timeAxis.ts'
 import {cacheKeys, cachedSlice, hasCache, loadCache, readCache, refreshScopes} from '../dataCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
 import {fromIsoDate, formatSeconds, formatSlashDateUS, isoWeek} from '../dates.ts'
@@ -56,6 +58,7 @@ export function SleepPage() {
   )
   const [error, setError] = useState<string | null>(null)
   const [awakeError, setAwakeError] = useState<string | null>(null)
+  const [historyError, setHistoryError] = useState<string | null>(null)
   const [days, setDays] = useState<GarminDay[]>(() => readCache<GarminDay[]>(cacheKeys.garminDays)?.value ?? [])
   const empty = hasCache(cacheKeys.sleep(requestedDate)) && data === null
 
@@ -82,8 +85,9 @@ export function SleepPage() {
       if (daysOutcome.status === 'fulfilled') {
         publishGarminDays(daysOutcome.value, overwrite)
         setDays(daysOutcome.value)
-      } else if (!hasCache(cacheKeys.garminDays)) {
-        setDays([])
+        setHistoryError(null)
+      } else {
+        setHistoryError(loadErrorMessage(daysOutcome.reason, 'Could not load Garmin history'))
       }
 
       if (sleepOutcome.status === 'fulfilled') {
@@ -127,6 +131,14 @@ export function SleepPage() {
       : `Sleep for Week ${isoWeek(requestedDate)}`
   const periodSleepDates = new Set(periodNights.filter((night) => night.sleep).map((night) => night.date))
   const dayHrv = days.find((day) => day.date === requestedDate)?.hrv ?? null
+  const periodHrvSamples = cachedSlice(days, `sleep-hrv:${range}:${requestedDate}`, () => {
+    if (range === 'day') return []
+    const dates = new Set(periodNights.map((night) => night.date))
+    return days.flatMap((day) => dates.has(day.date) ? day.hrv?.samples ?? [] : [])
+  })
+  const sleepStart = data ? Date.parse(data.startGMT) : NaN
+  const sleepEnd = data ? Date.parse(data.endGMT) : NaN
+  const sleepWindows = sleepEnd > sleepStart ? [{ start: sleepStart, end: sleepEnd }] : []
 
   return (
     <main className="page wide">
@@ -157,6 +169,7 @@ export function SleepPage() {
 
       <ErrorNote message={error && error === awakeError ? error : error ? `Sleep: ${error}` : null} />
       <ErrorNote message={awakeError && awakeError !== error ? `Awake window: ${awakeError}` : null} />
+      <ErrorNote message={historyError && historyError !== error && historyError !== awakeError ? `Garmin history: ${historyError}` : null} />
       <DayGapNote
         label="Sleep"
         dates={range === 'day' ? [] : periodNights.map((night) => night.date)}
@@ -164,13 +177,16 @@ export function SleepPage() {
       />
 
       {range !== 'day' ? (
-        <SleepWeekChart
-          nights={periodNights}
-          selected={requestedDate}
-          onSelect={requestDate}
-          title={periodTitle}
-          monthView={range === 'month'}
-        />
+        <>
+          <SleepWeekChart
+            nights={periodNights}
+            selected={requestedDate}
+            onSelect={requestDate}
+            title={periodTitle}
+            monthView={range === 'month'}
+          />
+          {hasCache(cacheKeys.garminDays) ? <HrvChart samples={periodHrvSamples} multiDay title="Overnight HRV" /> : null}
+        </>
       ) : null}
 
       {range === 'day' ? (
@@ -240,6 +256,33 @@ export function SleepPage() {
                   </>
                 ) : null}
               </section>
+            </>
+          ) : null}
+
+          {dayHrv ? (
+            <>
+              <HrvChart samples={dayHrv.samples} sleepWindows={sleepWindows} title="Overnight HRV" />
+              {dayHrv.samples.length > 0 ? (
+                <details className="card samples">
+                  <summary>HRV readings ({dayHrv.samples.length})</summary>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">Time</th>
+                        <th scope="col">HRV (ms)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {dayHrv.samples.map((sample) => (
+                        <tr key={sample.timestamp}>
+                          <td>{formatDayTime(Date.parse(sample.timestamp))}</td>
+                          <td>{sample.value.toFixed(0)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </details>
+              ) : null}
             </>
           ) : null}
 
