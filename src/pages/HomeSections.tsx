@@ -1,5 +1,5 @@
 import {type ReactNode, useState} from 'react'
-import {useSearchParams} from 'react-router-dom'
+import {Link, useNavigate, useSearchParams} from 'react-router-dom'
 import {getAzureToken} from '../api/azure.ts'
 import {fetchBuienradarRange} from '../api/buienradar.ts'
 import {getRoomClimateByDay, getRoomClimateRange} from '../api/climate.ts'
@@ -10,6 +10,7 @@ import {BuienradarCharts} from '../charts/weather.tsx'
 import {type DataSource, useDataSource} from '../dataSource.ts'
 import {appDayStart} from '../dates.ts'
 import {loadCache} from '../dataCache.ts'
+import type {Range} from '../range.ts'
 import type {BuienradarMeasurement} from '../types/buienradar.ts'
 import type {RoomClimateMeasurement} from '../types/climate.ts'
 import {liveMinuteMs, useLiveRefresh} from '../useLiveRefresh.ts'
@@ -17,18 +18,26 @@ import {liveMinuteMs, useLiveRefresh} from '../useLiveRefresh.ts'
 type SectionId = 'heartrate' | 'sleep' | 'climate' | 'weather' | 'stress'
 const sections: SectionId[] = ['heartrate', 'sleep', 'climate', 'weather', 'stress']
 
-export function HomeSection({id, title, summary, status, children}: {
+type Selection = {date: string; range: Range}
+
+export function HomeSection({id, title, summary, status, children, date, range}: Selection & {
   id: SectionId; title: string; summary?: string; status?: string; children?: ReactNode
 }) {
+  const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const openParam = params.get('open')
   const expanded = new Set(openParam == null ? ['heartrate', 'sleep', 'climate'] : openParam.split(','))
   const open = expanded.has(id)
+  const detailRange = id === 'stress' || (id === 'climate' || id === 'weather') && range === 'month' ? 'day' : range
+  const detailParams = new URLSearchParams({date, range: detailRange})
+  const detailPath = `/${id}?${detailParams}`
+  const detailLink = <Link className="home-section-link" to={detailPath}
+    aria-label={`View ${title} details`} onClick={(event) => event.stopPropagation()}>Details</Link>
   const label = <><strong>{title}</strong>{summary ? <span className="muted">{summary}</span> : null}</>
 
   if (status) {
     return <section className="card home-day-section">
-      <header className="home-section-status">{label}<span className="muted">{status}</span></header>
+      <header className="home-section-status">{label}<span className="muted">{status}</span>{detailLink}</header>
     </section>
   }
 
@@ -40,28 +49,34 @@ export function HomeSection({id, title, summary, status, children}: {
         next.set('open', sections.filter((section) => section === id ? !open : expanded.has(section)).join(','))
         setParams(next, {preventScrollReset: true})
       }}>
-        {label}
+        {detailLink}{label}
       </summary>
-      {open ? <div className="home-day-content">{children}</div> : null}
+      {open ? <div className="home-day-content" onClick={(event) => {
+        if (!event.defaultPrevented && event.target instanceof Element && event.target.closest('.chart')) {
+          navigate(detailPath)
+        }
+      }}>{children}</div> : null}
     </details>
   )
 }
 
-export function HomeClimate({firstDate, lastDate}: {firstDate: string; lastDate: string}) {
+export function HomeClimate({firstDate, lastDate, ...selection}: Selection & {firstDate: string; lastDate: string}) {
   const [params] = useSearchParams()
   const selectedSource = useDataSource()
   const citedSource = params.get('climateSource')
   const source = citedSource === 'prod' || citedSource === 'local' ? citedSource : selectedSource
   if (citedSource === 'unavailable') {
     return <>
-      <HomeSection id="climate" title="Indoor climate" status="Production data unavailable for this answer" />
-      <HomeSection id="weather" title="Outdoor weather" status="Production data unavailable for this answer" />
+      <HomeSection {...selection} id="climate" title="Indoor climate" status="Production data unavailable for this answer" />
+      <HomeSection {...selection} id="weather" title="Outdoor weather" status="Production data unavailable for this answer" />
     </>
   }
-  return <HomeClimateData key={`${source}:${firstDate}:${lastDate}`} firstDate={firstDate} lastDate={lastDate} source={source} />
+  return <HomeClimateData {...selection} key={`${source}:${firstDate}:${lastDate}`} firstDate={firstDate} lastDate={lastDate} source={source} />
 }
 
-function HomeClimateData({firstDate, lastDate, source}: {firstDate: string; lastDate: string; source: DataSource}) {
+function HomeClimateData({firstDate, lastDate, source, ...selection}: Selection & {
+  firstDate: string; lastDate: string; source: DataSource
+}) {
   const [azureToken, setAzureToken] = useState(getAzureToken)
   const [climate, setClimate] = useState<RoomClimateMeasurement[]>([])
   const [weather, setWeather] = useState<BuienradarMeasurement[]>([])
@@ -106,12 +121,12 @@ function HomeClimateData({firstDate, lastDate, source}: {firstDate: string; last
   const signIn = needsLogin ? <AzureLoginForm onLoggedIn={setAzureToken} /> : null
   const emptyStatus = pending ? 'Loading…' : 'No data for this period'
   return <>
-    <HomeSection id="climate" title="Indoor climate" summary={climate.length
+    <HomeSection {...selection} id="climate" title="Indoor climate" summary={climate.length
       ? `${label} · Avg ${indoorTemp.toFixed(1)}°C / ${indoorHumidity.toFixed(0)}% RH · Peak CO₂ ${peakCo2.toFixed(0)} ppm` : label}
       status={signIn || climate.length ? undefined : errors[0] ?? emptyStatus}>
       {signIn ?? <RoomClimateCharts measurements={climate} multiDay={multiDay} />}
     </HomeSection>
-    <HomeSection id="weather" title="Outdoor weather" summary={weather.length
+    <HomeSection {...selection} id="weather" title="Outdoor weather" summary={weather.length
       ? `${label} · Avg ${avgTemp.toFixed(1)}°C / ${avgHumidity.toFixed(0)}% RH` : label}
       status={signIn || weather.length ? undefined : errors[1] ?? emptyStatus}>
       {signIn ?? <>

@@ -47,7 +47,7 @@ export function StoredWeeks({days, selectedDate, onSelectDate, onSelectWeek}: St
   const selectedWeek = startOfWeek(selectedDate)
 
   return (
-    <details className="card samples home-day-section" open>
+    <details className="card home-day-section stored-weeks-panel" open>
       <summary>
         <strong>Available weeks for Demo</strong>
         <span className="muted">{weeks.length} {weeks.length === 1 ? 'week' : 'weeks'}</span>

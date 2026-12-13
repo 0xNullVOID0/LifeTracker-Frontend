@@ -122,10 +122,11 @@ export function HeartRateChart({
           <LineChart
             data={data}
             margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
-            onClick={(state) => {
+            onClick={(state, event) => {
               const payload = state as { activeLabel?: number | string } | undefined
               const label = payload?.activeLabel
               if (label == null || !onSelect) return
+              event.preventDefault()
               onSelect(toIsoDate(new Date(Number(label))))
             }}
           >

@@ -61,9 +61,11 @@ export function SleepWeekChart({
           <BarChart
             data={data}
             margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
-            onClick={(state) => {
+            onClick={(state, event) => {
               const payload = state as { activeLabel?: string } | undefined
-              if (payload?.activeLabel) onSelect(payload.activeLabel)
+              if (!payload?.activeLabel) return
+              event.preventDefault()
+              onSelect(payload.activeLabel)
             }}
           >
             <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" />

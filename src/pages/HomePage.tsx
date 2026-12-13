@@ -302,15 +302,15 @@ export function HomePage() {
         </section>
       ) : null}
 
-      <HomeSection id="heartrate" title="Heart rate"
+      <HomeSection id="heartrate" title="Heart rate" date={requestedDate} range={range}
         summary={day?.heartRate?.restingRate != null ? `${day.heartRate.restingRate} bpm resting` : undefined}
         status={heartSamples.length || heartRateTrendDays.length ? undefined : emptyStatus}>
         {range === 'month' || !heartSamples.length ? <HeartRateTrendChart days={heartRateTrendDays} title={null} /> : (
           <HeartRateChart samples={heartSamples} sleepWindows={heartSleepWindows} multiDay={range === 'week'}
-            title={null} onSelect={range === 'week' ? (iso) => navigate(`/heartrate?date=${iso}`) : undefined} />
+            title={null} onSelect={(iso) => navigate(`/heartrate?date=${iso}`)} />
         )}
       </HomeSection>
-      <HomeSection id="sleep" title="Sleep & HRV"
+      <HomeSection id="sleep" title="Sleep & HRV" date={requestedDate} range={range}
         status={hasSleep || hrvSamples.length || hrvAverageDays.length ? undefined : emptyStatus} summary={range === 'day' ? [
         daySleep?.sleepTimeSeconds != null ? formatSeconds(daySleep.sleepTimeSeconds) : null,
         dayHrv?.avgOvernightHrv != null ? `${dayHrv.avgOvernightHrv.toFixed(1)} ms overnight HRV` : null,
@@ -339,8 +339,9 @@ export function HomePage() {
           sleepWindows={daySleepWindow ? [daySleepWindow] : []} title="Overnight HRV" /> :
           hrvAverageDays.length ? <HrvTrendChart days={hrvAverageDays} title="Overnight HRV" /> : null}
       </HomeSection>
-      <HomeClimate firstDate={dates[0]} lastDate={dates[dates.length - 1]} />
-      <HomeSection id="stress" title="Stress" summary={Number.isFinite(peakStress) ? `Peak ${peakStress}` : undefined}
+      <HomeClimate date={requestedDate} range={range} firstDate={dates[0]} lastDate={dates[dates.length - 1]} />
+      <HomeSection id="stress" title="Stress" date={requestedDate} range={range}
+        summary={Number.isFinite(peakStress) ? `Peak ${peakStress}` : undefined}
         status={stressDays.length ? undefined : emptyStatus}>
         {range === 'day' ? (
           <p>Average: {day?.stress?.average ?? '—'} · Peak: {day?.stress?.max ?? '—'}</p>

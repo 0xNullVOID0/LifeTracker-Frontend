@@ -498,11 +498,24 @@ button.ghost {
   margin-left: 0.4rem;
 }
 
+.stored-weeks-panel {
+  max-height: 13.5rem;
+  padding-bottom: 0;
+}
+
+.stored-weeks-panel[open] {
+  gap: 5px;
+}
+
+.stored-weeks-panel[open]::details-content {
+  min-height: 0;
+  overflow: auto;
+}
+
 .stored-weeks {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  margin-top: 1rem;
+  gap: 5px;
 }
 
 .stored-week button.link {
@@ -1135,6 +1148,10 @@ button.ghost {
   align-items: center;
 }
 
+details.home-day-section:not([open]) {
+  gap: 0;
+}
+
 .home-day-section > summary {
   cursor: pointer;
   color: var(--text-h);
@@ -1161,6 +1178,18 @@ button.ghost {
   font-size: 0.85rem;
 }
 
+.home-section-link {
+  margin-inline-start: auto;
+  color: var(--text-h);
+  font-size: 0.85rem;
+  text-decoration: underline;
+}
+
+.home-day-section > summary > .home-section-link {
+  float: right;
+  margin-inline-start: 0.65rem;
+}
+
 .home-day-content {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1171,6 +1200,10 @@ button.ghost {
 .home-day-content > .metrics {
   display: grid;
   gap: 0.5rem;
+}
+
+.home-day-content .chart {
+  cursor: pointer;
 }
 
 .home-day-content > .chart-card {
