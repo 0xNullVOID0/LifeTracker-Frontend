@@ -1,4 +1,4 @@
-import {useContext} from 'react'
+import {useContext, useId} from 'react'
 import {
   CartesianGrid,
   Line,
@@ -8,41 +8,76 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  usePlotArea,
 } from 'recharts'
 import {memoOne} from '../dataCache.ts'
-import type {GarminDay, HrvSample} from '../types/garmin.ts'
+import type {GarminDay, HrvStatus} from '../types/garmin.ts'
 import {formatNumericDate, formatTimeInZone} from '../dates.ts'
 import {useDateSeparator} from '../dateFormat.ts'
 import {axisTicks, snapDomain} from './scales.ts'
 import {useChartColors} from './theme.ts'
 import {formatDayTime, MonthChartDates, monthChartMargin, monthTrendRows, useMonthChartAxis} from './timeAxis.ts'
 
+const hrvStatuses: HrvStatus[] = ['Balanced', 'Unbalanced', 'Low', 'Poor', 'Unknown']
+
+function statusClass(status: HrvStatus) {
+  return `hrv-status-${status.toLowerCase()}`
+}
+
+function HrvStatusLegend({statuses}: {statuses: ReadonlySet<HrvStatus>}) {
+  return hrvStatuses.filter((status) => statuses.has(status)).map((status) => (
+    <span key={status} className={`legend-item ${statusClass(status)}`}>
+      <span className="swatch" style={{ background: 'currentColor' }} />{status}
+    </span>
+  ))
+}
+
+function HrvStatusStroke({id, nights, last}: {id: string; nights: {x: number; status: HrvStatus}[]; last: number}) {
+  const plot = usePlotArea()
+  if (!plot) return null
+  return <defs>
+    <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={plot.x} x2={plot.x + plot.width} y1={0} y2={0}>
+      {nights.flatMap(({x, status}, i) => {
+        // Duplicate stops at night boundaries keep status colors from blending.
+        const start = i === 0 ? 0 : (x - 0.5) / last
+        const end = i === nights.length - 1 ? 1 : (nights[i + 1].x - 0.5) / last
+        return [<stop key={`${i}-start`} offset={start} className={statusClass(status)} stopColor="currentColor" />,
+          <stop key={`${i}-end`} offset={end} className={statusClass(status)} stopColor="currentColor" />]
+      })}
+    </linearGradient>
+  </defs>
+}
+
 export function HrvChart({
-  samples,
+  days,
   multiDay = false,
   title = 'HRV (ms)',
 }: {
-  samples: HrvSample[]
+  days: GarminDay[]
   multiDay?: boolean
   title?: string
 }) {
   const monthView = Boolean(useContext(MonthChartDates))
   const separator = useDateSeparator()
   const colors = useChartColors()
+  const strokeId = useId()
 
-  const {points, data, dateLabels} = memoOne(samples, () => {
-    const points = samples
-      .map((sample) => ({ t: Date.parse(sample.timestamp), value: sample.value, date: sample.date }))
+  const {points, data, dateLabels, nights, statuses} = memoOne(days, () => {
+    const points = days.flatMap(({date, hrv}) => hrv?.samples.map((sample) => ({
+      t: Date.parse(sample.timestamp), value: sample.value, date, status: hrv.status ?? 'Unknown' as const,
+    })) ?? [])
       .filter((point) => Number.isFinite(point.t) && Number.isFinite(point.value))
       .sort((a, b) => a.date.localeCompare(b.date) || a.t - b.t)
     const dateLabels = new Map<number, string>()
+    const nights: {x: number; status: HrvStatus}[] = []
     const data = points.map((point, index) => {
       if (point.date !== points[index - 1]?.date) {
         dateLabels.set(index, point.date)
+        nights.push({x: index, status: point.status})
       }
       return { x: index, ...point }
     })
-    return {points, data, dateLabels}
+    return {points, data, dateLabels, nights, statuses: new Set(nights.map(({status}) => status))}
   })
 
   if (points.length === 0) {
@@ -66,7 +101,8 @@ export function HrvChart({
     <section className="card chart-card">
       <h2>{title}</h2>
       <p className="chart-legend">
-        <span className="legend-item"><span className="swatch" style={{ background: colors.line }} />HRV (ms)</span>
+        <span>HRV (ms)</span>
+        <HrvStatusLegend statuses={statuses} />
         <span className="legend-item"><span className="swatch sleep" />Sleep</span>
         {multiDay ? <span>Recorded nights only</span> : null}
       </p>
@@ -76,6 +112,7 @@ export function HrvChart({
             data={data}
             margin={monthView ? monthChartMargin() : { top: 8, right: 8, left: 0, bottom: 0 }}
           >
+            <HrvStatusStroke id={strokeId} nights={nights} last={last} />
             <ReferenceArea x1={domain[0]} x2={domain[1]} fill={colors.sleepBand} ifOverflow="hidden" />
             <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" />
             <XAxis
@@ -104,13 +141,14 @@ export function HrvChart({
                     {multiDay ? <div>Sleep date {formatNumericDate(row.date, separator)}</div> : null}
                     <div>{formatDayTime(row.t)}</div>
                     <div>{row.value.toFixed(0)} ms</div>
+                    <div className={statusClass(row.status)}>{row.status}</div>
                   </div>
                 )
               }}
             />
             <Line
-              type="linear" dataKey="value" stroke={colors.line} strokeWidth={1.25}
-              isAnimationActive={false} dot={last === 0 ? { r: 2.5 } : false}
+              type="linear" dataKey="value" stroke={`url(#${strokeId})`} strokeWidth={1.25}
+              isAnimationActive={false} dot={last === 0 ? { r: 2.5, className: statusClass(points[0].status), fill: 'currentColor', stroke: 'none' } : false}
             />
           </LineChart>
         </ResponsiveContainer>
@@ -146,7 +184,8 @@ export function HrvTrendChart({ days, title = 'HRV trend' }: { days: GarminDay[]
     <section className="card chart-card">
       <h2>{title}</h2>
       <p className="chart-legend">
-        <span className="legend-item"><span className="swatch" style={{ background: colors.line }} />Average overnight HRV</span>
+        <span>Average overnight HRV (ms)</span>
+        <HrvStatusLegend statuses={new Set(data.map(({status}) => status))} />
       </p>
       <div className="chart" role="img" aria-label={`${title} average overnight HRV trend in milliseconds`}>
         <ResponsiveContainer width="100%" height="100%">
@@ -169,17 +208,19 @@ export function HrvTrendChart({ days, title = 'HRV trend' }: { days: GarminDay[]
             <Tooltip
               content={({ active, payload }) => {
                 if (!active || !payload?.[0]) return null
-                const row = payload[0].payload as { date: string; avg: number; status: string }
+                 const row = payload[0].payload as (typeof data)[number]
                 return (
                   <div className="chart-tooltip">
                     <div>{row.date}</div>
                      <div>{row.avg.toFixed(0)} ms</div>
-                    <div>{row.status}</div>
+                     <div className={statusClass(row.status)}>{row.status}</div>
                   </div>
                 )
               }}
             />
-            <Line type="monotone" dataKey="avg" name="Avg overnight HRV" stroke={colors.line} dot={{ r: 3 }} strokeWidth={2} />
+            <Line type="monotone" dataKey="avg" name="Avg overnight HRV" stroke={colors.line} strokeWidth={2}
+              dot={({cx, cy, payload}) => payload?.status && cx != null && cy != null
+                ? <circle key={payload.date} cx={cx} cy={cy} r={3} className={statusClass(payload.status)} fill="currentColor" /> : null} />
           </LineChart>
         </ResponsiveContainer>
       </div>

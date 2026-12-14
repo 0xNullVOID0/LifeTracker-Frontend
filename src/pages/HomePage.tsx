@@ -167,14 +167,13 @@ export function HomePage() {
   const day = range === 'day' ? days.find((day) => day.date === requestedDate) : undefined
   const daySleep = day?.sleep
   const dayHrv = day?.hrv
-  const periodHrvSamples = cachedSlice(days, `home-hrv:${range}:${requestedDate}`, () =>
-    range === 'day' ? [] : days.flatMap((day) => dates.includes(day.date) ? day.hrv?.samples ?? [] : []),
+  const hrvSampleDays = cachedSlice(days, `home-hrv-days:${range}:${requestedDate}`, () =>
+    days.filter((day) => dates.includes(day.date) && day.hrv?.samples.length),
   )
   const hrvAverageDays = cachedSlice(days, `home-hrv-average:${range}:${requestedDate}`, () =>
     days.filter((day) => dates.includes(day.date) && day.hrv?.avgOvernightHrv != null),
   )
   const hasSleep = range === 'day' ? Boolean(daySleep) : sleepNightDates.size > 0
-  const hrvSamples = range === 'day' ? dayHrv?.samples ?? [] : periodHrvSamples
   const emptyStatus = activityLoading ? 'Loading…' : error ? 'Could not load Garmin data' : 'No data for this period'
   const stressDays = cachedSlice(days, `home-stress:${range}:${requestedDate}`, () =>
     days.filter((day) => dates.includes(day.date) && (day.stress?.average != null || day.stress?.max != null)),
@@ -325,7 +324,7 @@ export function HomePage() {
         )}
       </HomeSection>
       <HomeSection id="sleep" title="Sleep & HRV" date={requestedDate} range={range}
-        status={hasSleep || hrvSamples.length || hrvAverageDays.length ? undefined : emptyStatus} summary={[
+        status={hasSleep || hrvSampleDays.length || hrvAverageDays.length ? undefined : emptyStatus} summary={[
         hasSleep ? `Sleep ${formatSeconds(stats.totalSeconds)}` : null,
         hasSleep ? `Target ${formatSeconds(stats.targetSeconds)}` : null,
         hasSleep ? `Shortfall ${formatSeconds(stats.shortfallSeconds)}` : null,
@@ -335,7 +334,7 @@ export function HomePage() {
           <SleepWeekChart title="Sleep stages" nights={overviewNights}
             onSelect={(iso) => navigate(`/sleep?date=${iso}`)} monthView={range === 'month'} />
         ) : null}
-        {hrvSamples.length ? <HrvChart samples={hrvSamples} multiDay={range !== 'day'} title="Overnight HRV" /> :
+        {hrvSampleDays.length ? <HrvChart days={hrvSampleDays} multiDay={range !== 'day'} title="Overnight HRV" /> :
           hrvAverageDays.length ? <HrvTrendChart days={hrvAverageDays} title="Overnight HRV" /> : null}
       </HomeSection>
       <HomeClimate date={requestedDate} range={range} firstDate={dates[0]} lastDate={dates[dates.length - 1]} />

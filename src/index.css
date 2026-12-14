@@ -601,7 +601,10 @@ button.ghost {
   color: #1f7a4d !important;
 }
 
-.hrv-status-unbalanced,
+.hrv-status-unbalanced {
+  color: #6941a5 !important;
+}
+
 .hrv-status-low {
   color: var(--warning) !important;
 }
@@ -692,6 +695,10 @@ button.ghost {
 @media (prefers-color-scheme: dark) {
   .hrv-status-balanced {
     color: #3dd68c !important;
+  }
+
+  .hrv-status-unbalanced {
+    color: #c5a8f5 !important;
   }
 
   .swatch.sleep,

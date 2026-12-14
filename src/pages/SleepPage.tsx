@@ -126,12 +126,11 @@ export function SleepPage() {
       ? `Sleep for ${fromIsoDate(requestedDate).toLocaleString(undefined, { month: 'long' })}`
       : `Sleep for Week ${isoWeek(requestedDate)}`
   const periodSleepDates = new Set(periodNights.filter((night) => night.sleep).map((night) => night.date))
-  const dayHrv = days.find((day) => day.date === requestedDate)?.hrv ?? null
-  const periodHrvSamples = cachedSlice(days, `sleep-hrv:${range}:${requestedDate}`, () => {
-    if (range === 'day') return []
-    const dates = new Set(periodNights.map((night) => night.date))
-    return days.flatMap((day) => dates.has(day.date) ? day.hrv?.samples ?? [] : [])
+  const hrvDays = cachedSlice(days, `sleep-hrv-days:${range}:${requestedDate}`, () => {
+    const dates = new Set(range === 'day' ? [requestedDate] : periodNights.map((night) => night.date))
+    return days.filter((day) => dates.has(day.date) && day.hrv)
   })
+  const dayHrv = range === 'day' ? hrvDays[0]?.hrv : null
 
   return (
     <main className="page wide">
@@ -178,7 +177,7 @@ export function SleepPage() {
             title={periodTitle}
             monthView={range === 'month'}
           />
-          {hasCache(cacheKeys.garminDays) ? <HrvChart samples={periodHrvSamples} multiDay title="Overnight HRV" /> : null}
+          {hasCache(cacheKeys.garminDays) ? <HrvChart days={hrvDays} multiDay title="Overnight HRV" /> : null}
         </MonthChartDates>
       ) : null}
 
@@ -254,7 +253,7 @@ export function SleepPage() {
 
           {dayHrv ? (
             <>
-              <HrvChart samples={dayHrv.samples} title="Overnight HRV" />
+              <HrvChart days={hrvDays} title="Overnight HRV" />
               {dayHrv.samples.length > 0 ? (
                 <details className="card samples">
                   <summary>HRV readings ({dayHrv.samples.length})</summary>
