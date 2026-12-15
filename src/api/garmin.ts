@@ -38,3 +38,23 @@ export function syncGarminRange(start: string, end: string, signal?: AbortSignal
     {method: 'POST', signal},
   )
 }
+
+export type GarminBackfillJob = {
+  id: string
+  start: string
+  end: string
+  status: 'queued' | 'running' | 'cooldown' | 'completed' | 'failed'
+  synced: number
+  empty: number
+  nextDate: string | null
+  error: string | null
+}
+
+export function startGarminBackfill(days: number, end: string) {
+  const query = new URLSearchParams({days: String(days), end})
+  return apiFetch<GarminBackfillJob>(`/api/garmin/sync/backfill?${query}`, {method: 'POST'})
+}
+
+export function getGarminBackfill(id: string, signal: AbortSignal) {
+  return apiFetch<GarminBackfillJob>(`/api/garmin/sync/backfill/${encodeURIComponent(id)}`, {signal})
+}

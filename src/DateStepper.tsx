@@ -1,10 +1,12 @@
 import {DatePicker} from './DatePicker.tsx'
+import type {DataSource} from './dataSource.ts'
 
 type DateStepperProps = {
   value: string
   onChange: (next: string) => void
   step: (iso: string, direction: -1 | 1) => string
   disabled?: boolean
+  climateSource?: DataSource
 }
 
 export function StepChevron({direction}: {direction: -1 | 1}) {
@@ -21,7 +23,7 @@ export function StepChevron({direction}: {direction: -1 | 1}) {
   )
 }
 
-export function DateStepper({value, onChange, step, disabled}: DateStepperProps) {
+export function DateStepper({value, onChange, step, disabled, climateSource}: DateStepperProps) {
   return (
     <div className="date-stepper">
       <button
@@ -33,7 +35,7 @@ export function DateStepper({value, onChange, step, disabled}: DateStepperProps)
       >
         <StepChevron direction={-1} />
       </button>
-      <DatePicker value={value} onChange={onChange} disabled={disabled} />
+      <DatePicker value={value} onChange={onChange} disabled={disabled} climateSource={climateSource} />
       <button
         type="button"
         className="step-btn"
