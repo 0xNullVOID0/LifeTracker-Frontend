@@ -39,8 +39,8 @@ function loadStoredState(): StoredAssistantState {
 }
 
 const EXAMPLE_QUESTIONS = [
-  'What were my average sleep duration, lowest HRV, and peak indoor CO2 in this range?',
-  'On days where peak indoor CO2 exceeded 1200 ppm, how did my sleep and overnight HRV compare?',
+  'When was indoor CO₂ highest? List the top three periods with sustained CO₂ above 1,200 ppm, including the date, time window, peak, and how long each lasted.',
+  'When did the room likely get fresh air? Find the biggest rapid CO₂ drops and show how the temperature changed at the same time. Treat ventilation as a possible explanation, not a confirmed cause.',
   'How did indoor room temperature and humidity track against outdoor Buienradar weather?',
 ]
 
