@@ -72,16 +72,15 @@ export function AssistantPage() {
     return () => abortRef.current?.abort()
   }, [])
 
-  const disabledByDemo = envReady && demo
   useEffect(() => {
-    if (!envReady || demo) return
+    if (!envReady) return
     const controller = new AbortController()
     void getAssistantOldestDate(controller.signal).then(
       (data) => { if (!controller.signal.aborted) setHistory(data) },
       () => { if (!controller.signal.aborted) setHistory(null) },
     )
     return () => controller.abort()
-  }, [envReady, demo])
+  }, [envReady])
 
   const maxWindowDays = history?.maxWindowDays ?? 180
   const start = selectedStart || history?.oldestDate || ''
@@ -91,7 +90,7 @@ export function AssistantPage() {
   const trimmedQuestion = question.trim()
   const rangeInvalid = Boolean(start && end && end < start)
   const rangeTooLong = Boolean(start && end > rangeLimit)
-  const canAsk = envReady && !disabledByDemo && Boolean(start) && !rangeInvalid && !rangeTooLong
+  const canAsk = envReady && Boolean(start) && !rangeInvalid && !rangeTooLong
 
   function applyPreset(days: number) {
     const presetEnd = addDays(start, Math.min(days, maxWindowDays) - 1)
@@ -158,9 +157,9 @@ export function AssistantPage() {
         Ask questions across the available Garmin, indoor RoomClimate, and Buienradar weather data sets (up to 180 days per query).
       </p>
 
-      {disabledByDemo ? (
+      {envReady && demo ? (
         <div className="warning" role="status">
-          Only specific slices of data are available in demo mode for privacy reasons, so answers are limited by the dataset and thus RAG can't be utilized to it's full potential.
+          Demo answers are limited to the data available on this demo. You can ask up to five questions per hour.
         </div>
       ) : null}
 
@@ -214,7 +213,7 @@ export function AssistantPage() {
               }
             }}
             placeholder="Ask about sleep, HRV, stress, indoor CO2, or outdoor weather..."
-            disabled={disabledByDemo || loading}
+            disabled={loading}
           />
         </label>
 
@@ -224,7 +223,7 @@ export function AssistantPage() {
               key={sample}
               type="button"
               className="ghost assistant-example-btn"
-              disabled={disabledByDemo || loading}
+              disabled={loading}
               onClick={() => setQuestion(sample)}
             >
               {sample}
