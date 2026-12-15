@@ -3,8 +3,6 @@ import {useNavigate, useSearchParams} from 'react-router-dom'
 import {getGarminDays} from '../api/garmin.ts'
 import {ApiError} from '../api/client.ts'
 import {useAuth} from '../auth/AuthProvider.tsx'
-import {DataGapNote} from '../DataGapNote.tsx'
-import {DayGapNote} from '../DayGapNote.tsx'
 import {ErrorNote} from '../ErrorNote.tsx'
 import {HeartRateChart, HeartRateTrendChart, type SleepWindow} from '../charts/heartRate.tsx'
 import {HrvChart, HrvTrendChart} from '../charts/hrv.tsx'
@@ -14,7 +12,7 @@ import {cacheKeys, cachedSlice, hasCache, loadCache, readCache, refreshScopes} f
 import {publishGarminDays} from '../garminCache.ts'
 import {DateStepper} from '../DateStepper.tsx'
 import {addDays, formatLocalTimestamp, formatSeconds, localDayStart, startOfMonth, startOfWeek, todayLocal} from '../dates.ts'
-import {analyzeCoverage, missingDates, timestampsOf} from '../gaps.ts'
+import {analyzeCoverage, formatCoverageGap, missingDates, partialDayGap, timestampsOf} from '../gaps.ts'
 import {RangeToggle} from '../RangeToggle.tsx'
 import {TodayButton, UpdateNowButton} from '../RefreshButtons.tsx'
 import {SyncPopout} from '../SyncPopout.tsx'
@@ -35,6 +33,7 @@ import {type Range} from '../range.ts'
 import {useRange} from '../useRange.ts'
 import {useRequestedDate} from '../useRequestedDate.ts'
 import {useEnv} from '../useEnv.ts'
+import {useDataSource} from '../dataSource.ts'
 import {GarminNav} from './NavBar.tsx'
 import {HomeClimate, HomeSection} from './HomeSections.tsx'
 import {StoredWeeks} from './StoredWeeks.tsx'
@@ -60,6 +59,9 @@ export function HomePage() {
         : `Syncing is only available in Development (this is ${environment})`
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+  const selectedSource = useDataSource()
+  const citedSource = searchParams.get('climateSource')
+  const climateSource = citedSource === 'local' || citedSource === 'prod' ? citedSource : selectedSource
   const [range, setRange, stepDate] = useRange('day')
   const [days, setDays] = useState<GarminDay[]>(() => readCache<GarminDay[]>(cacheKeys.garminDays)?.value ?? [])
   const [error, setError] = useState<string | null>(null)
@@ -159,10 +161,6 @@ export function HomePage() {
   // A missing whole day already shows in the day note don't also report it as one giant intraday "gap"
   // Only surface sample gaps when every day has data
   const heartMissingDayCount = missingDates(heartDates, (day) => heartTrendDateSet.has(day)).missing.length
-  const sleepDayList = overviewNights.map((night) => night.date)
-  const sleepMissing = missingDates(sleepDayList, (day) => sleepNightDates.has(day)).missing
-  const heartMissing = missingDates(heartDates, (day) => heartTrendDateSet.has(day)).missing
-  const sameDayGaps = sleepMissing.length > 0 && sleepMissing.join() === heartMissing.join()
 
   const day = range === 'day' ? days.find((day) => day.date === requestedDate) : undefined
   const daySleep = day?.sleep
@@ -178,6 +176,13 @@ export function HomePage() {
   const stressDays = cachedSlice(days, `home-stress:${range}:${requestedDate}`, () =>
     days.filter((day) => dates.includes(day.date) && (day.stress?.average != null || day.stress?.max != null)),
   )
+  const hrvDates = new Set([...hrvSampleDays, ...hrvAverageDays].map((day) => day.date))
+  const hasSleepOn = (date: string) => sleepNightDates.has(date)
+  const hasHrvOn = (date: string) => hrvDates.has(date)
+  const sameSleepGaps = missingDates(dates, hasSleepOn).missing.join() === missingDates(dates, hasHrvOn).missing.join()
+  const sleepGaps = sameSleepGaps ? partialDayGap('Sleep & HRV', dates, hasSleepOn) :
+    [partialDayGap('Sleep', dates, hasSleepOn), partialDayGap('HRV', dates, hasHrvOn)].filter(Boolean).join('\n')
+  const stressDates = new Set(stressDays.map((day) => day.date))
   const peakStress = stressDays.reduce((peak, day) => Math.max(peak, day.stress?.max ?? -Infinity), -Infinity)
 
   // The live rows (awake / since / recommended times) only make sense for the current period.
@@ -224,7 +229,8 @@ export function HomePage() {
       <form className="toolbar" onSubmit={onSubmit}>
         <label>
           Date
-          <DateStepper value={date} onChange={requestDate} step={stepDate} />
+          <DateStepper value={date} onChange={requestDate} step={stepDate}
+            climateSource={citedSource === 'unavailable' ? undefined : climateSource} />
         </label>
         <div className="toolbar-actions">
           <TodayButton date={requestedDate} onToday={requestDate} />
@@ -240,28 +246,12 @@ export function HomePage() {
       </form>
 
       <ErrorNote message={error} />
-      {heartMissingDayCount === 0 ? (
-        <DataGapNote label="Heart rate samples" coverage={heartCoverage} />
-      ) : null}
-      {range !== 'day' ? (
-        <>
-          {sameDayGaps ? (
-            <DayGapNote
-              label="Sleep and heart rate"
-              dates={sleepDayList}
-              has={(day) => sleepNightDates.has(day) && heartTrendDateSet.has(day)}
-            />
-          ) : (
-            <>
-              <DayGapNote label="Sleep" dates={sleepDayList} has={(day) => sleepNightDates.has(day)} />
-              <DayGapNote label="Heart rate" dates={heartDates} has={(day) => heartTrendDateSet.has(day)} />
-            </>
-          )}
-        </>
-      ) : null}
 
       <StoredWeeks
         days={days}
+        emptyMessage={activityLoading ? 'Loading Garmin weeks…' : error ? 'Garmin weeks are unavailable.' : demo
+          ? 'No Garmin demo data available.' : syncDisabledReason ? 'No Garmin data yet.'
+          : 'No Garmin data yet. Open Sync → Backfill to import history.'}
         selectedDate={requestedDate}
         onSelectDate={(iso) => selectStored('day', iso)}
         onSelectWeek={(weekStart) => selectStored('week', weekStart)}
@@ -311,6 +301,8 @@ export function HomePage() {
 
       <MonthChartDates value={range === 'month' ? dates : undefined}>
       <HomeSection id="heartrate" title="Heart rate" date={requestedDate} range={range}
+        gaps={partialDayGap('Heart rate', dates, (date) => heartTrendDateSet.has(date)) ??
+          (heartMissingDayCount === 0 ? formatCoverageGap('Heart rate samples', heartCoverage) : undefined)}
         summary={heartRateTrendDays.length ? [
           day?.heartRate?.restingRate != null ? `${day.heartRate.restingRate} bpm resting` : null,
           Number.isFinite(heartStats.min) ? `Min ${heartStats.min} bpm` : null,
@@ -324,6 +316,7 @@ export function HomePage() {
         )}
       </HomeSection>
       <HomeSection id="sleep" title="Sleep & HRV" date={requestedDate} range={range}
+        gaps={sleepGaps}
         status={hasSleep || hrvSampleDays.length || hrvAverageDays.length ? undefined : emptyStatus} summary={[
         hasSleep ? `Sleep ${formatSeconds(stats.totalSeconds)}` : null,
         hasSleep ? `Target ${formatSeconds(stats.targetSeconds)}` : null,
@@ -337,8 +330,9 @@ export function HomePage() {
         {hrvSampleDays.length ? <HrvChart days={hrvSampleDays} multiDay={range !== 'day'} title="Overnight HRV" /> :
           hrvAverageDays.length ? <HrvTrendChart days={hrvAverageDays} title="Overnight HRV" /> : null}
       </HomeSection>
-      <HomeClimate date={requestedDate} range={range} firstDate={dates[0]} lastDate={dates[dates.length - 1]} />
+      <HomeClimate date={requestedDate} range={range} dates={dates} now={Math.floor(now.getTime() / liveMinuteMs) * liveMinuteMs} />
       <HomeSection id="stress" title="Stress" date={requestedDate} range={range}
+        gaps={partialDayGap('Stress', dates, (date) => stressDates.has(date))}
         summary={Number.isFinite(peakStress) ? `Peak ${peakStress}` : undefined}
         status={stressDays.length ? undefined : emptyStatus}>
         {range === 'day' ? (

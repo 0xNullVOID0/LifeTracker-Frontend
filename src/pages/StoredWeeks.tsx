@@ -4,6 +4,7 @@ import type {GarminDay} from '../types/garmin.ts'
 
 type StoredWeeksProps = {
   days: GarminDay[]
+  emptyMessage: string
   selectedDate: string
   onSelectDate: (date: string) => void
   onSelectWeek: (weekStart: string) => void
@@ -41,17 +42,17 @@ function groupWeeks(days: GarminDay[]): StoredWeek[] {
   return weeks.sort((a, b) => (a.key < b.key ? 1 : -1))
 }
 
-export function StoredWeeks({days, selectedDate, onSelectDate, onSelectWeek}: StoredWeeksProps) {
-  if (days.length === 0) return null
+export function StoredWeeks({days, emptyMessage, selectedDate, onSelectDate, onSelectWeek}: StoredWeeksProps) {
   const weeks = groupWeeks(days)
   const selectedWeek = startOfWeek(selectedDate)
 
   return (
     <details className="card home-day-section stored-weeks-panel" open>
       <summary>
-        <strong>Available weeks for Demo</strong>
+        <strong>Available Garmin weeks</strong>
         <span className="muted">{weeks.length} {weeks.length === 1 ? 'week' : 'weeks'}</span>
       </summary>
+      {weeks.length === 0 ? <p className="muted">{emptyMessage}</p> : null}
       <div className="stored-weeks">
         {weeks.map((week) => (
           <div key={week.key} className={week.key === selectedWeek ? 'stored-week active' : 'stored-week'}>

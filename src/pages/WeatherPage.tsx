@@ -80,7 +80,7 @@ export function WeatherPage() {
   const windowEnd = Math.min(appDayStart(rangeEnd, 1), now)
   const coverage = analyzeCoverage(timestampsOf(dayRows), windowStart, windowEnd)
   const today = todayLocal()
-  const isToday = rangeStart <= today && today <= rangeEnd
+  const isToday = view === 'day' && requestedDate === today
 
   async function onSync() {
     setSyncing(true)
@@ -152,27 +152,27 @@ export function WeatherPage() {
               <span>Station</span>
               <strong>{latest.stationname}</strong>
             </p>
-            <p>
-              <span>Weather</span>
-              <strong>{latest.weatherdescription ?? '—'}</strong>
-            </p>
             {isToday ? (
               <>
-            <p>
-              <span>Wind</span>
-              <strong>
-                {latest.winddirection ?? '—'}
-                {latest.windspeed != null ? ` ${latest.windspeed.toFixed(1)} m/s` : ''}
-              </strong>
-            </p>
-            <p>
-              <span>Temperature</span>
-              <strong>{latest.temperature.toFixed(1)}°C</strong>
-            </p>
-            <p>
-              <span>Humidity</span>
-              <strong>{latest.humidity.toFixed(1)}%</strong>
-            </p>
+                <p>
+                  <span>Weather</span>
+                  <strong>{latest.weatherdescription ?? '—'}</strong>
+                </p>
+                <p>
+                  <span>Wind</span>
+                  <strong>
+                    {latest.winddirection ?? '—'}
+                    {latest.windspeed != null ? ` ${latest.windspeed.toFixed(1)} m/s` : ''}
+                  </strong>
+                </p>
+                <p>
+                  <span>Temperature</span>
+                  <strong>{latest.temperature.toFixed(1)}°C</strong>
+                </p>
+                <p>
+                  <span>Humidity</span>
+                  <strong>{latest.humidity.toFixed(1)}%</strong>
+                </p>
               </>
             ) : null}
             <details className="summary-toggle" open={showStats}>
@@ -216,10 +216,12 @@ export function WeatherPage() {
                 {fmt(latest.rainFallLastHour)} / {fmt(latest.rainFallLast24Hour)} mm
               </strong>
             </p>
-            <p>
-              <span>Sun power</span>
-              <strong>{latest.sunpower ?? '—'}</strong>
-            </p>
+            {isToday ? (
+              <p>
+                <span>Sun power</span>
+                <strong>{latest.sunpower ?? '—'}</strong>
+              </p>
+            ) : null}
             <p>
               <span>Samples</span>
               <strong>{dayRows.length}</strong>

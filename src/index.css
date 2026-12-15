@@ -1237,6 +1237,14 @@ details.home-day-section:not(.stored-weeks-panel) {
   color: var(--text-h);
 }
 
+.home-section-gap {
+  display: block;
+  white-space: pre-line;
+  margin-top: 0.25rem;
+  color: var(--warning);
+  font-size: 0.85rem;
+}
+
 .home-section-status .muted {
   font-size: 0.85rem;
 }

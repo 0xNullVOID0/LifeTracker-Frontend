@@ -1,4 +1,4 @@
-import {type ReactNode, useState} from 'react'
+import {type ReactNode, useMemo, useState} from 'react'
 import {Link, useNavigate, useSearchParams} from 'react-router-dom'
 import {getAzureToken} from '../api/azure.ts'
 import {fetchBuienradarRange} from '../api/buienradar.ts'
@@ -9,8 +9,9 @@ import {IndoorOutdoorCharts} from '../charts/indoorOutdoor.tsx'
 import {RoomClimateCharts} from '../charts/roomClimate.tsx'
 import {BuienradarCharts} from '../charts/weather.tsx'
 import {type DataSource, useDataSource} from '../dataSource.ts'
-import {appDayStart} from '../dates.ts'
+import {appDayStart, toIsoDateInZone} from '../dates.ts'
 import {loadCache} from '../dataCache.ts'
+import {analyzeCoverage, type DataCoverage, formatCoverageGap, partialDayGap, timestampsOf} from '../gaps.ts'
 import type {Range} from '../range.ts'
 import type {BuienradarMeasurement} from '../types/buienradar.ts'
 import type {RoomClimateMeasurement} from '../types/climate.ts'
@@ -22,8 +23,8 @@ const comparisonTitle = 'Inside & Outside climate comparisons'
 
 type Selection = {date: string; range: Range}
 
-export function HomeSection({id, title, summary, status, children, date, range}: Selection & {
-  id: SectionId; title: string; summary?: string; status?: string; children?: ReactNode
+export function HomeSection({id, title, summary, status, gaps, children, date, range}: Selection & {
+  id: SectionId; title: string; summary?: string; status?: string; gaps?: string; children?: ReactNode
 }) {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
@@ -52,6 +53,7 @@ export function HomeSection({id, title, summary, status, children, date, range}:
         setParams(next, {preventScrollReset: true})
       }}>
         {detailLink}{label}
+        {gaps ? <span className="home-section-gap">{gaps}</span> : null}
       </summary>
       {open ? <div className="home-day-content" onClick={(event) => {
         if (!event.defaultPrevented && event.target instanceof Element && event.target.closest('.chart')) {
@@ -62,7 +64,7 @@ export function HomeSection({id, title, summary, status, children, date, range}:
   )
 }
 
-export function HomeClimate({firstDate, lastDate, ...selection}: Selection & {firstDate: string; lastDate: string}) {
+export function HomeClimate({dates, now, ...selection}: Selection & {dates: string[]; now: number}) {
   const [params] = useSearchParams()
   const selectedSource = useDataSource()
   const citedSource = params.get('climateSource')
@@ -74,17 +76,19 @@ export function HomeClimate({firstDate, lastDate, ...selection}: Selection & {fi
       <HomeSection {...selection} id="inside-outside" title={comparisonTitle} status="Production data unavailable for this answer" />
     </>
   }
-  return <HomeClimateData {...selection} key={`${source}:${firstDate}:${lastDate}`} firstDate={firstDate} lastDate={lastDate} source={source} />
+  return <HomeClimateData {...selection} key={`${source}:${dates[0]}:${dates[dates.length - 1]}`} dates={dates} source={source} now={now} />
 }
 
-function HomeClimateData({firstDate, lastDate, source, ...selection}: Selection & {
-  firstDate: string; lastDate: string; source: DataSource
+function HomeClimateData({dates, source, now, ...selection}: Selection & {
+  dates: string[]; source: DataSource; now: number
 }) {
   const [azureToken, setAzureToken] = useState(getAzureToken)
   const [climate, setClimate] = useState<RoomClimateMeasurement[]>([])
   const [weather, setWeather] = useState<BuienradarMeasurement[]>([])
   const [errors, setErrors] = useState<(string | null)[]>([])
   const needsLogin = source === 'prod' && !azureToken
+  const firstDate = dates[0]
+  const lastDate = dates[dates.length - 1]
   const multiDay = firstDate !== lastDate
   const cacheSuffix = `${source}:${firstDate}:${lastDate}`
   const {pending} = useLiveRefresh(azureToken, async ({isCurrent}) => {
@@ -121,13 +125,21 @@ function HomeClimateData({firstDate, lastDate, source, ...selection}: Selection 
   const avgHumidity = weather.reduce((sum, row) => sum + row.humidity, 0) / weather.length
   const signIn = needsLogin ? <AzureLoginForm onLoggedIn={setAzureToken} /> : null
   const emptyStatus = pending ? 'Loading…' : 'No data for this period'
+  const windowStart = appDayStart(firstDate)
+  const windowEnd = Math.min(appDayStart(lastDate, 1), now)
+  const climateGaps = useMemo(() => sensorGap('Indoor climate', climate, dates, windowStart, windowEnd),
+    [climate, dates, windowStart, windowEnd])
+  const weatherGaps = useMemo(() => sensorGap('Outdoor weather', weather, dates, windowStart, windowEnd),
+    [weather, dates, windowStart, windowEnd])
   return <>
-    <HomeSection {...selection} id="climate" title="Indoor climate" summary={climate.length
+    <HomeSection {...selection} id="climate" title="Indoor climate"
+      gaps={needsLogin ? undefined : climateGaps} summary={climate.length
       ? `Avg ${indoorTemp.toFixed(1)}°C / ${indoorHumidity.toFixed(0)}% RH · Peak CO₂ ${peakCo2.toFixed(0)} ppm` : undefined}
       status={signIn || climate.length ? undefined : errors[0] ?? emptyStatus}>
       {signIn ?? <RoomClimateCharts measurements={climate} multiDay={multiDay} />}
     </HomeSection>
-    <HomeSection {...selection} id="weather" title="Outdoor weather" summary={weather.length
+    <HomeSection {...selection} id="weather" title="Outdoor weather"
+      gaps={needsLogin ? undefined : weatherGaps} summary={weather.length
       ? `Avg ${avgTemp.toFixed(1)}°C / ${avgHumidity.toFixed(0)}% RH` : undefined}
       status={signIn || weather.length ? undefined : errors[1] ?? emptyStatus}>
       {signIn ?? <BuienradarCharts measurements={weather} range={selection.range} />}
@@ -138,4 +150,33 @@ function HomeClimateData({firstDate, lastDate, source, ...selection}: Selection 
       {signIn ?? <IndoorOutdoorCharts indoor={climate} outdoor={weather} multiDay={multiDay} />}
     </HomeSection>
   </>
+}
+
+function sensorGap(label: string, rows: {timestamp: string}[], dates: string[], start: number, end: number) {
+  const timestamps = timestampsOf(rows).filter((time) => time >= start && time < end)
+  if (!timestamps.length) return undefined
+  const recordedDates = new Set(timestamps.map((time) => toIsoDateInZone(new Date(time))))
+  const dayNote = partialDayGap(label, dates, (date) => recordedDates.has(date))
+  if (!dayNote) return formatCoverageGap(`${label} samples`, analyzeCoverage(timestamps, start, end))
+
+  // Keep gaps across midnight intact unless an entire day is missing.
+  const coverage: DataCoverage = {fraction: 1, missingMs: 0, count: 0, largest: null}
+  let duration = 0
+  let cursor = 0
+  for (let i = 0; i < dates.length; i++) {
+    if (!recordedDates.has(dates[i])) continue
+    const spanStart = appDayStart(dates[i])
+    while (recordedDates.has(dates[i + 1])) i++
+    const spanEnd = Math.min(end, appDayStart(dates[i], 1))
+    const first = cursor
+    while (cursor < timestamps.length && timestamps[cursor] < spanEnd) cursor++
+    const span = analyzeCoverage(timestamps.slice(first, cursor), spanStart, spanEnd)
+    duration += spanEnd - spanStart
+    coverage.missingMs += span.missingMs
+    coverage.count += span.count
+    if (span.largest && span.largest.ms > (coverage.largest?.ms ?? 0)) coverage.largest = span.largest
+  }
+  if (duration > 0) coverage.fraction = 1 - coverage.missingMs / duration
+  const sampleNote = formatCoverageGap(`${label} samples`, coverage, 'days with readings')
+  return sampleNote ? `${dayNote}\n${sampleNote}` : dayNote
 }

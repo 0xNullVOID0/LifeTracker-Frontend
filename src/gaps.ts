@@ -64,6 +64,13 @@ export function coveragePercent(coverage: DataCoverage): number {
   return Math.round(coverage.fraction * 100)
 }
 
+export function formatCoverageGap(label: string, coverage: DataCoverage | null, period = 'the period'): string | undefined {
+  if (!coverage?.count || !coverage.largest || coverage.fraction === 0) return undefined
+  const hours = (coverage.missingMs / 3_600_000).toFixed(1)
+  const {start, end} = coverage.largest
+  return `${label} missing for ${hours} h (${100 - coveragePercent(coverage)}% of ${period}). ${coverage.count} gap${coverage.count === 1 ? '' : 's'}, longest ${formatGapStamp(start)} → ${formatGapStamp(end)}.`
+}
+
 export function formatGapStamp(ms: number): string {
   const date = new Date(ms)
   const time = new Intl.DateTimeFormat(undefined, {
@@ -85,4 +92,12 @@ export function missingDates(
   const today = todayLocal()
   const considered = dates.filter((date) => date <= today)
   return { missing: considered.filter((date) => !has(date)), considered: considered.length }
+}
+
+export function partialDayGap(label: string, dates: string[], has: (date: string) => boolean): string | undefined {
+  const {missing, considered} = missingDates(dates, has)
+  if (!missing.length || missing.length === considered) return undefined
+  const preview = missing.slice(0, 5).map(formatDayLabel).join(', ')
+  const more = missing.length > 5 ? ` +${missing.length - 5} more` : ''
+  return `${label} data missing for ${missing.length} of ${considered} days — ${preview}${more}.`
 }
