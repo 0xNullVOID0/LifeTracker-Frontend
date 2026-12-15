@@ -1,6 +1,6 @@
 import {type ChangeEvent, useEffect, useRef, useState} from 'react'
 import {scanReceiptNutrition} from '../api/receipts.ts'
-import {ApiError} from '../api/client.ts'
+import {ApiError, rateLimitMessage} from '../api/client.ts'
 import {useAuth} from '../auth/AuthProvider.tsx'
 import {ErrorNote} from '../ErrorNote.tsx'
 import {useDateSeparator} from '../dateFormat.ts'
@@ -312,7 +312,11 @@ export function ReceiptPage() {
       else setError('The scan returned no receipt data.')
     } catch (caught) {
       setResult(null)
-      setError(caught instanceof ApiError ? caught.message : caught instanceof Error ? caught.message : 'Could not scan the receipt.')
+      if (caught instanceof ApiError && caught.status === 429) {
+        setError(rateLimitMessage('Receipt scan limit reached', caught.retryAfter))
+      } else {
+        setError(caught instanceof Error ? caught.message : 'Could not scan the receipt.')
+      }
     } finally {
       setScanning(false)
     }

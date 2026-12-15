@@ -3,13 +3,26 @@
 export class ApiError extends Error {
   readonly status: number
   readonly body: unknown
+  readonly retryAfter?: string | null
 
-  constructor(status: number, message: string, body?: unknown) {
+  constructor(status: number, message: string, body?: unknown, retryAfter?: string | null) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.body = body
+    this.retryAfter = retryAfter
   }
+}
+
+export function rateLimitMessage(message: string, retryAfter?: string | null): string {
+  const seconds = retryAfter && /^\d+$/.test(retryAfter)
+    ? Number(retryAfter)
+    : retryAfter ? Math.ceil((Date.parse(retryAfter) - Date.now()) / 1000) : NaN
+  if (!Number.isFinite(seconds) || seconds <= 0) return `${message}. Please try again later.`
+
+  const amount = seconds < 60 ? seconds : Math.ceil(seconds / 60)
+  const unit = seconds < 60 ? 'second' : 'minute'
+  return `${message}. Try again in ${amount} ${unit}${amount === 1 ? '' : 's'}.`
 }
 
 export function isAbortError(reason: unknown): boolean {
@@ -91,7 +104,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   }
 
   if (!response.ok) {
-    throw new ApiError(response.status, errorMessage(response.status, body), body)
+    throw new ApiError(response.status, errorMessage(response.status, body), body, response.headers.get('Retry-After'))
   }
 
   return body as T

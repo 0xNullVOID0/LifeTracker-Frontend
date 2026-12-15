@@ -3,7 +3,7 @@ import {Link} from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {askAssistant, getAssistantOldestDate} from '../api/assistant.ts'
-import {ApiError, isAbortError} from '../api/client.ts'
+import {ApiError, isAbortError, rateLimitMessage} from '../api/client.ts'
 import {useAuth} from '../auth/AuthProvider.tsx'
 import {addDays, dateQuery, formatNumericDate, todayLocal} from '../dates.ts'
 import {useDateSeparator} from '../dateFormat.ts'
@@ -132,7 +132,11 @@ export function AssistantPage() {
       if (response) setResult(response)
     } catch (reason) {
       if (isAbortError(reason)) return
-      setError(reason instanceof ApiError ? reason.message : 'Request failed')
+      if (reason instanceof ApiError && reason.status === 429) {
+        setError(rateLimitMessage('Assistant request limit reached', reason.retryAfter))
+      } else {
+        setError(reason instanceof ApiError ? reason.message : 'Request failed')
+      }
     } finally {
       if (abortRef.current === controller) {
         abortRef.current = null
