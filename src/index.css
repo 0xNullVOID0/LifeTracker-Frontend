@@ -965,7 +965,7 @@ button.ghost {
   margin-top: 0.75rem;
 }
 
-.receipt-progress-track {
+.request-progress-track {
   position: relative;
   height: 6px;
   overflow: hidden;
@@ -973,7 +973,7 @@ button.ghost {
   background: var(--border);
 }
 
-.receipt-progress-fill {
+.request-progress-fill {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -981,6 +981,13 @@ button.ghost {
   border-radius: 999px;
   background: var(--text-h);
   animation: receipt-progress-slide 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .request-progress-fill {
+    animation: none;
+    left: 30%;
+  }
 }
 
 @keyframes receipt-progress-slide {

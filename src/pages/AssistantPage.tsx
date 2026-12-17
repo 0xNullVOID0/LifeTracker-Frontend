@@ -256,6 +256,11 @@ export function AssistantPage() {
             </button>
           </div>
         </div>
+        {loading ? (
+          <div className="request-progress-track" role="progressbar" aria-label="Assistant is thinking">
+            <div className="request-progress-fill" />
+          </div>
+        ) : null}
       </form>
 
       <ErrorNote message={error} />

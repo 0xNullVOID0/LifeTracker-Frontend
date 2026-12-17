@@ -399,8 +399,8 @@ export function ReceiptPage() {
         ) : <p className="empty">No receipt attached.</p>}
         {scanning ? (
           <div className="receipt-progress" role="status" aria-live="polite">
-            <div className="receipt-progress-track">
-              <div className="receipt-progress-fill" />
+            <div className="request-progress-track">
+              <div className="request-progress-fill" />
             </div>
             <p className="receipt-progress-label">
               {progressLabel}
